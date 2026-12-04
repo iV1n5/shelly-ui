@@ -9,7 +9,7 @@
  * - chart-1 / chart-2 carry meaning here (apartment / car), so they come from
  *   shadcn's "blue" and "amber" chart palettes instead of neutral greys;
  * - --success for the "connected" dot (shadcn's emerald chart colour);
- * - --warning for the total in the amber band (Tailwind amber 600 / 500).
+ * - --warning for the total in the amber band: the car's colour (chart-2).
  */
 :root {
   --radius: 0.625rem;
@@ -37,7 +37,7 @@
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
   --success: oklch(0.696 0.17 162.48);
-  --warning: oklch(0.666 0.179 58.318);
+  --warning: var(--chart-2);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -65,7 +65,6 @@
     --chart-3: oklch(0.439 0 0);
     --chart-4: oklch(0.371 0 0);
     --chart-5: oklch(0.269 0 0);
-    --warning: oklch(0.769 0.188 70.08);
   }
 }
 

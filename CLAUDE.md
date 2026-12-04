@@ -102,7 +102,7 @@ npm run build
 `docker compose up -d --build` on the server, with `.env` copied from
 `.env.example` and `./data` owned by uid 1000. The `web` container (nginx)
 serves the build and proxies `/api` to the `api` container; it is published
-directly on host port 8458 (`WEB_PORT`), plain http, no reverse proxy on the
+directly on host port 8090 (`WEB_PORT`), plain http, no reverse proxy on the
 host. Same model as the owner's qbit-ui project (port 8457). See README.md.
 
 ## Open points

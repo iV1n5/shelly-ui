@@ -44,7 +44,7 @@ docker compose up -d --build
 docker compose logs -f collector              # should log "Shelly reachable"
 ```
 
-The dashboard is then at `http://<host>:8458`, plain http, with no reverse
+The dashboard is then at `http://<host>:8090`, plain http, with no reverse
 proxy needed: the `web` container serves the UI and proxies `/api` itself.
 Change the port with `WEB_PORT` in `.env`.
 
@@ -98,7 +98,7 @@ with `cd frontend && npx shadcn@latest add <name>`.
 | `POLL_INTERVAL_S`         | `5`                  |                                         |
 | `HISTORY_SYNC_INTERVAL_S` | `3600`               | how often to download minute history    |
 | `SAMPLE_RETENTION_DAYS`   | `30`                 | how long to keep 5 s samples            |
-| `WEB_PORT`                | `8458`               | port of the dashboard on the host       |
+| `WEB_PORT`                | `8090`               | port of the dashboard on the host       |
 
 ## Layout
 

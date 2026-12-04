@@ -22,5 +22,5 @@ services:
       - api
     # Published straight on the host (plain http): no reverse proxy needed.
     ports:
-      - "${WEB_PORT:-8458}:80"
+      - "${WEB_PORT:-8090}:80"
     restart: unless-stopped

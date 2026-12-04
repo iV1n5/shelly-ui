@@ -6,23 +6,40 @@ import { cn } from '@/lib/utils'
 
 type Props = { live: LiveResponse | null; config: AppConfig | null }
 
+/** Placeholder shown instead of a reading when the device is offline. */
+const NO_READING = '–'
+
+/**
+ * Colour of the total reading: green when the house draws little, through
+ * amber, to red at the supply limit (mixed in OKLCH, so the middle stays bright).
+ */
+function loadColor(watts: number, limitW: number): string {
+  const share = Math.min(1, Math.max(0, watts / limitW))
+  return `color-mix(in oklch, var(--destructive) ${Math.round(share * 100)}%, var(--success))`
+}
+
 export function LivePanel({ live, config }: Props) {
-  const total = formatWatts(live ? live.total_power_w : null)
-  const stale = live ? !live.online : true
+  const online = live?.online ?? false
+  const total = formatWatts(online && live ? live.total_power_w : null)
+  const color = online && live && config ? loadColor(live.total_power_w, config.supply_limit_w) : undefined
 
   return (
     <section aria-label="Live consumption" className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
       <Card className="gap-6 max-lg:col-span-full">
         <CardHeader>
           <CardTitle
-            className={cn('text-6xl font-semibold tracking-tight tabular-nums sm:text-7xl', stale && 'opacity-40')}
+            className={cn(
+              'text-6xl font-semibold tracking-tight tabular-nums transition-colors duration-700 sm:text-7xl',
+              !online && 'text-muted-foreground',
+            )}
+            style={{ color }}
             aria-live="polite"
           >
-            {total.value}
-            <span className="ml-1.5 text-2xl font-medium text-muted-foreground sm:text-3xl">{total.unit}</span>
+            {online ? total.value : NO_READING}
+            {online && <span className="ml-1.5 text-2xl font-medium text-muted-foreground sm:text-3xl">{total.unit}</span>}
           </CardTitle>
         </CardHeader>
-        <CardContent>{config && live && <CapacityBar live={live} config={config} />}</CardContent>
+        <CardContent>{config && live && online && <CapacityBar live={live} config={config} />}</CardContent>
       </Card>
 
       <div className="grid grid-cols-2 gap-4 max-lg:col-span-full lg:contents">
@@ -33,8 +50,10 @@ export function LivePanel({ live, config }: Props) {
                 <span aria-hidden className="size-2 rounded-full" style={{ background: channelColor(channel.id, config) }} />
                 {channel.name}
               </CardDescription>
-              <CardTitle className="text-3xl font-semibold tracking-tight tabular-nums sm:text-4xl">
-                {wattsText(channel.reading?.act_power)}
+              <CardTitle
+                className={cn('text-3xl font-semibold tracking-tight tabular-nums sm:text-4xl', !online && 'text-muted-foreground')}
+              >
+                {online ? wattsText(channel.reading?.act_power) : NO_READING}
               </CardTitle>
             </CardHeader>
             <CardFooter className="text-sm text-muted-foreground">today {kwhText(channel.today_kwh)}</CardFooter>

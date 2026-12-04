@@ -44,22 +44,9 @@ docker compose up -d --build
 docker compose logs -f collector              # should log "Shelly reachable"
 ```
 
-The dashboard listens on `http://127.0.0.1:8090`. Example nginx site:
-
-```nginx
-server {
-    listen 443 ssl;
-    server_name energy.example.lan;
-    # ssl_certificate ...
-
-    location / {
-        proxy_pass http://127.0.0.1:8090;
-        proxy_set_header Host $host;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-    }
-}
-```
+The dashboard is then at `http://<host>:8458`, plain http, with no reverse
+proxy needed: the `web` container serves the UI and proxies `/api` itself.
+Change the port with `WEB_PORT` in `.env`.
 
 There is no login: keep it reachable only from your LAN or VPN.
 
@@ -111,6 +98,7 @@ with `cd frontend && npx shadcn@latest add <name>`.
 | `POLL_INTERVAL_S`         | `5`                  |                                         |
 | `HISTORY_SYNC_INTERVAL_S` | `3600`               | how often to download minute history    |
 | `SAMPLE_RETENTION_DAYS`   | `30`                 | how long to keep 5 s samples            |
+| `WEB_PORT`                | `8458`               | port of the dashboard on the host       |
 
 ## Layout
 

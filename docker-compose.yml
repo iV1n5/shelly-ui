@@ -20,8 +20,7 @@ services:
     build: ./frontend
     depends_on:
       - api
-    # Bound to localhost by default: the host nginx proxies to it.
-    # Set WEB_BIND=0.0.0.0 in .env to open it directly on the LAN.
+    # Published straight on the host (plain http): no reverse proxy needed.
     ports:
-      - "${WEB_BIND:-127.0.0.1}:${WEB_PORT:-8090}:80"
+      - "${WEB_PORT:-8458}:80"
     restart: unless-stopped

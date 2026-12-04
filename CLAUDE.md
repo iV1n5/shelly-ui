@@ -100,8 +100,10 @@ npm run build
 ## Deployment
 
 `docker compose up -d --build` on the server, with `.env` copied from
-`.env.example` and `./data` owned by uid 1000. The web container listens on
-`127.0.0.1:8090`; the host nginx proxies to it. See README.md.
+`.env.example` and `./data` owned by uid 1000. The `web` container (nginx)
+serves the build and proxies `/api` to the `api` container; it is published
+directly on host port 8458 (`WEB_PORT`), plain http, no reverse proxy on the
+host. Same model as the owner's qbit-ui project (port 8457). See README.md.
 
 ## Open points
 

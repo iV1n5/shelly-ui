@@ -10,12 +10,20 @@ type Props = { live: LiveResponse | null; config: AppConfig | null }
 const NO_READING = '–'
 
 /**
- * Colour of the total reading: green when the house draws little, through
- * amber, to red at the supply limit (mixed in OKLCH, so the middle stays bright).
+ * Colour of the total reading, in bands of the supply limit: green up to 50 %,
+ * amber from 60 % to 80 %, red from 90 %, with short blends in between.
+ * Bands rather than one continuous ramp: a green-to-red mix spends a long
+ * stretch in muddy olive and brown tones.
  */
 function loadColor(watts: number, limitW: number): string {
-  const share = Math.min(1, Math.max(0, watts / limitW))
-  return `color-mix(in oklch, var(--destructive) ${Math.round(share * 100)}%, var(--success))`
+  const share = watts / limitW
+  const blend = (from: string, to: string, t: number) =>
+    `color-mix(in oklch, ${to} ${Math.round(Math.min(1, Math.max(0, t)) * 100)}%, ${from})`
+  if (share < 0.5) return 'var(--success)'
+  if (share < 0.6) return blend('var(--success)', 'var(--warning)', (share - 0.5) / 0.1)
+  if (share < 0.8) return 'var(--warning)'
+  if (share < 0.9) return blend('var(--warning)', 'var(--destructive)', (share - 0.8) / 0.1)
+  return 'var(--destructive)'
 }
 
 export function LivePanel({ live, config }: Props) {

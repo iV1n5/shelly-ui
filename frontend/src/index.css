@@ -8,7 +8,8 @@
  * shadcn/ui "neutral" theme (new-york-v4), unchanged, except:
  * - chart-1 / chart-2 carry meaning here (apartment / car), so they come from
  *   shadcn's "blue" and "amber" chart palettes instead of neutral greys;
- * - --success for the "connected" dot (shadcn's emerald chart colour).
+ * - --success for the "connected" dot (shadcn's emerald chart colour);
+ * - --warning for the total in the amber band (Tailwind amber 600 / 500).
  */
 :root {
   --radius: 0.625rem;
@@ -36,6 +37,7 @@
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
   --success: oklch(0.696 0.17 162.48);
+  --warning: oklch(0.666 0.179 58.318);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -63,6 +65,7 @@
     --chart-3: oklch(0.439 0 0);
     --chart-4: oklch(0.371 0 0);
     --chart-5: oklch(0.269 0 0);
+    --warning: oklch(0.769 0.188 70.08);
   }
 }
 
@@ -96,6 +99,7 @@
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
   --color-success: var(--success);
+  --color-warning: var(--warning);
 }
 
 @layer base {

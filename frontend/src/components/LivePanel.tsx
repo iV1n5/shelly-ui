@@ -47,8 +47,7 @@ export function LivePanel({ live, config }: Props) {
             style={{ color }}
             aria-live="polite"
           >
-            {online ? total.value : NO_READING}
-            {online && <span className="ml-1.5 text-2xl font-medium text-muted-foreground sm:text-3xl">{total.unit}</span>}
+            {online ? `${total.value} ${total.unit}` : NO_READING}
           </CardTitle>
         </CardHeader>
         <CardContent>{config && live && online && <CapacityBar live={live} config={config} />}</CardContent>

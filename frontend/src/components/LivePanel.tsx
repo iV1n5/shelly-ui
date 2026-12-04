@@ -9,21 +9,21 @@ type Props = { live: LiveResponse | null; config: AppConfig | null }
 /** Placeholder shown instead of a reading when the device is offline. */
 const NO_READING = '–'
 
+/** Share of the supply limit where the total is fully amber (≈ 4 kW of 5.75). */
+const WARNING_SHARE = 0.7
+
 /**
- * Colour of the total reading, in bands of the supply limit: green up to 50 %,
- * amber from 60 % to 80 %, red from 90 %, with short blends in between.
- * Bands rather than one continuous ramp: a green-to-red mix spends a long
- * stretch in muddy olive and brown tones.
+ * Colour of the total reading: a continuous ramp from green (no load) to the
+ * car's amber at WARNING_SHARE of the supply limit, then to red at the limit.
+ * Mixed in OKLCH; the fixed amber stop keeps the middle bright instead of brown.
  */
 function loadColor(watts: number, limitW: number): string {
-  const share = watts / limitW
+  const share = Math.min(1, Math.max(0, watts / limitW))
   const blend = (from: string, to: string, t: number) =>
-    `color-mix(in oklch, ${to} ${Math.round(Math.min(1, Math.max(0, t)) * 100)}%, ${from})`
-  if (share < 0.5) return 'var(--success)'
-  if (share < 0.6) return blend('var(--success)', 'var(--warning)', (share - 0.5) / 0.1)
-  if (share < 0.8) return 'var(--warning)'
-  if (share < 0.9) return blend('var(--warning)', 'var(--destructive)', (share - 0.8) / 0.1)
-  return 'var(--destructive)'
+    `color-mix(in oklch, ${to} ${Math.round(t * 100)}%, ${from})`
+  return share <= WARNING_SHARE
+    ? blend('var(--success)', 'var(--warning)', share / WARNING_SHARE)
+    : blend('var(--warning)', 'var(--destructive)', (share - WARNING_SHARE) / (1 - WARNING_SHARE))
 }
 
 export function LivePanel({ live, config }: Props) {

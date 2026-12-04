@@ -9,21 +9,25 @@ type Props = { live: LiveResponse | null; config: AppConfig | null }
 /** Placeholder shown instead of a reading when the device is offline. */
 const NO_READING = '–'
 
-/** Share of the supply limit where the total is fully amber (≈ 4 kW of 5.75). */
-const WARNING_SHARE = 0.7
+// Colour stops as shares of the supply limit, so they follow SUPPLY_LIMIT_W.
+// With the 5.75 kW limit: green up to 3.0 kW, the car's amber at 4.4 kW, red at the limit.
+const GREEN_UNTIL_SHARE = 3.0 / 5.75
+const WARNING_SHARE = 4.4 / 5.75
 
 /**
- * Colour of the total reading: a continuous ramp from green (no load) to the
- * car's amber at WARNING_SHARE of the supply limit, then to red at the limit.
- * Mixed in OKLCH; the fixed amber stop keeps the middle bright instead of brown.
+ * Colour of the total reading: green up to GREEN_UNTIL_SHARE of the supply
+ * limit, then a ramp to the car's amber at WARNING_SHARE and to red at the
+ * limit. Mixed in OKLCH; the fixed amber stop keeps the middle bright.
  */
 function loadColor(watts: number, limitW: number): string {
   const share = Math.min(1, Math.max(0, watts / limitW))
   const blend = (from: string, to: string, t: number) =>
     `color-mix(in oklch, ${to} ${Math.round(t * 100)}%, ${from})`
-  return share <= WARNING_SHARE
-    ? blend('var(--success)', 'var(--warning)', share / WARNING_SHARE)
-    : blend('var(--warning)', 'var(--destructive)', (share - WARNING_SHARE) / (1 - WARNING_SHARE))
+  if (share <= GREEN_UNTIL_SHARE) return 'var(--success)'
+  if (share <= WARNING_SHARE) {
+    return blend('var(--success)', 'var(--warning)', (share - GREEN_UNTIL_SHARE) / (WARNING_SHARE - GREEN_UNTIL_SHARE))
+  }
+  return blend('var(--warning)', 'var(--destructive)', (share - WARNING_SHARE) / (1 - WARNING_SHARE))
 }
 
 export function LivePanel({ live, config }: Props) {

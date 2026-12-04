@@ -1,0 +1,61 @@
+const locale = 'en-GB'
+
+export function formatWatts(watts: number | null | undefined): { value: string; unit: string } {
+  if (watts == null) return { value: '–', unit: 'W' }
+  if (Math.abs(watts) >= 1000) {
+    return { value: (watts / 1000).toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }), unit: 'kW' }
+  }
+  return { value: Math.round(watts).toLocaleString(locale), unit: 'W' }
+}
+
+export const wattsText = (watts: number | null | undefined) => {
+  const { value, unit } = formatWatts(watts)
+  return `${value} ${unit}`
+}
+
+export const kwhText = (kwh: number | null | undefined, digits = 1) =>
+  kwh == null ? '–' : `${kwh.toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits })} kWh`
+
+export const numberText = (value: number | null | undefined, digits = 0) =>
+  value == null ? '–' : value.toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits })
+
+export function timeText(ts: number, spanSeconds: number): string {
+  const date = new Date(ts * 1000)
+  if (spanSeconds <= 2 * 86400) return date.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
+  return date.toLocaleDateString(locale, { day: 'numeric', month: 'short' })
+}
+
+export const dateTimeText = (ts: number) =>
+  new Date(ts * 1000).toLocaleString(locale, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+
+export const clockText = (ts: number) =>
+  new Date(ts * 1000).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
+
+export function durationText(seconds: number): string {
+  const hours = Math.floor(seconds / 3600)
+  const minutes = Math.round((seconds % 3600) / 60)
+  return hours ? `${hours} h ${minutes.toString().padStart(2, '0')} min` : `${minutes} min`
+}
+
+export function agoText(seconds: number): string {
+  if (seconds < 60) return `${Math.max(0, Math.round(seconds))} s ago`
+  if (seconds < 3600) return `${Math.round(seconds / 60)} min ago`
+  if (seconds < 86400) return `${Math.round(seconds / 3600)} h ago`
+  return `${Math.round(seconds / 86400)} days ago`
+}
+
+export function dayLabel(period: string): string {
+  if (period.length === 7) {
+    const [year, month] = period.split('-').map(Number)
+    return new Date(year, month - 1, 1).toLocaleDateString(locale, { month: 'short', year: '2-digit' })
+  }
+  const [year, month, day] = period.split('-').map(Number)
+  return new Date(year, month - 1, day).toLocaleDateString(locale, { day: 'numeric', month: 'short' })
+}
+
+export function isoDay(date: Date): string {
+  const y = date.getFullYear()
+  const m = String(date.getMonth() + 1).padStart(2, '0')
+  const d = String(date.getDate()).padStart(2, '0')
+  return `${y}-${m}-${d}`
+}

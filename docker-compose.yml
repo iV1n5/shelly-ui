@@ -1,0 +1,27 @@
+# Shelly energy dashboard: collector -> SQLite <- API <- web (nginx + React)
+services:
+  collector:
+    build: ./backend
+    command: ["python", "-m", "shelly_monitor.collector"]
+    env_file: .env
+    volumes:
+      - ./data:/data
+    restart: unless-stopped
+
+  api:
+    build: ./backend
+    command: ["uvicorn", "shelly_monitor.api:app", "--host", "0.0.0.0", "--port", "8000"]
+    env_file: .env
+    volumes:
+      - ./data:/data
+    restart: unless-stopped
+
+  web:
+    build: ./frontend
+    depends_on:
+      - api
+    # Bound to localhost by default: the host nginx proxies to it.
+    # Set WEB_BIND=0.0.0.0 in .env to open it directly on the LAN.
+    ports:
+      - "${WEB_BIND:-127.0.0.1}:${WEB_PORT:-8090}:80"
+    restart: unless-stopped

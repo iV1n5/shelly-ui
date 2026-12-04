@@ -15,7 +15,20 @@ MAX_PLAUSIBLE_WH_PER_MINUTE = 250.0
 
 
 class ShellyError(RuntimeError):
-    pass
+    """The device could not be reached or gave an unusable answer."""
+
+
+class ShellyAuthError(ShellyError):
+    """HTTP 401: wrong or missing password."""
+
+
+class ShellyRateLimitError(ShellyError):
+    """HTTP 429: the device is refusing requests for a while, typically after
+    repeated failed logins. Carries the delay asked by Retry-After, if any."""
+
+    def __init__(self, message: str, retry_after_s: float | None = None) -> None:
+        super().__init__(message)
+        self.retry_after_s = retry_after_s
 
 
 class ShellyClient:
@@ -44,7 +57,11 @@ class ShellyClient:
         except httpx.HTTPError as exc:
             raise ShellyError(f"{method}: {exc.__class__.__name__}: {exc}") from exc
         if response.status_code == 401:
-            raise ShellyError(f"{method}: authentication failed (check SHELLY_PASSWORD)")
+            raise ShellyAuthError(f"{method}: authentication failed")
+        if response.status_code == 429:
+            raise ShellyRateLimitError(
+                f"{method}: too many requests", _parse_retry_after(response.headers.get("Retry-After"))
+            )
         if response.status_code != 200:
             raise ShellyError(f"{method}: HTTP {response.status_code}: {response.text[:200]}")
         return response.json()
@@ -80,6 +97,13 @@ class ShellyClient:
             if not next_ts or int(next_ts) <= cursor:
                 break
             cursor = int(next_ts)
+
+
+def _parse_retry_after(value: str | None) -> float | None:
+    try:
+        return max(0.0, float(value)) if value else None
+    except ValueError:  # an HTTP date: not worth parsing, use our own delay
+        return None
 
 
 def parse_status(status: dict, channels: list[int], fallback_ts: int) -> list[dict]:

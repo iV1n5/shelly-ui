@@ -13,7 +13,14 @@ from dataclasses import dataclass
 
 from . import db
 from .config import Settings, load_settings
-from .shelly_client import ShellyClient, ShellyError, parse_status, record_to_minute_row
+from .shelly_client import (
+    ShellyAuthError,
+    ShellyClient,
+    ShellyError,
+    ShellyRateLimitError,
+    parse_status,
+    record_to_minute_row,
+)
 
 log = logging.getLogger("collector")
 
@@ -22,6 +29,12 @@ log = logging.getLogger("collector")
 HISTORY_OVERLAP_S = 300
 # Do not ask for the minute that is still in progress.
 HISTORY_SAFETY_MARGIN_S = 90
+
+# After a 401 or 429 every request is paused: retrying a wrong password every
+# few seconds only keeps the device's lockout going. The pause starts here and
+# doubles on each consecutive failure, up to the maximum.
+BACKOFF_INITIAL_S = 60.0
+BACKOFF_MAX_S = 15 * 60.0
 
 
 def _history_key(channel: int) -> str:
@@ -86,6 +99,8 @@ class Collector:
         self.device_online: bool | None = None
         self.next_history_sync = 0.0
         self.next_purge = 0.0
+        self.paused_until = 0.0
+        self.backoff_s = BACKOFF_INITIAL_S
         self._stopping = False
 
     def stop(self, *_args: object) -> None:
@@ -100,24 +115,58 @@ class Collector:
                 log.warning("Shelly unreachable: %s", error)
         self.device_online = online
 
+    @property
+    def paused(self) -> bool:
+        return time.monotonic() < self.paused_until
+
+    def _pause(self, exc: ShellyAuthError | ShellyRateLimitError) -> None:
+        """Stop all requests for a while after a 401 or 429."""
+        delay = self.backoff_s
+        if isinstance(exc, ShellyRateLimitError) and exc.retry_after_s:
+            delay = max(delay, exc.retry_after_s)
+        self.paused_until = time.monotonic() + delay
+        self.backoff_s = min(self.backoff_s * 2, BACKOFF_MAX_S)
+        if isinstance(exc, ShellyAuthError):
+            log.error(
+                "Shelly refused the password (HTTP 401): check SHELLY_PASSWORD in .env "
+                "(put it in single quotes if it contains $). Next attempt in %d s", delay,
+            )
+        else:
+            log.warning("Shelly is rate limiting requests (HTTP 429). Next attempt in %d s", delay)
+        db.set_state(self.conn, last_error=str(exc), last_error_ts=int(time.time()))
+        self.device_online = False
+
+    def _record_failure(self, exc: ShellyError) -> None:
+        if isinstance(exc, (ShellyAuthError, ShellyRateLimitError)):
+            self._pause(exc)
+            return
+        # Network errors (timeouts, Wi-Fi drops): keep polling at the normal pace.
+        self._set_online(False, str(exc))
+        db.set_state(self.conn, last_error=str(exc), last_error_ts=int(time.time()))
+
     def poll_once(self) -> None:
+        if self.paused:
+            return
         now = int(time.time())
         try:
             status = self.client.get_status()
         except ShellyError as exc:
-            self._set_online(False, str(exc))
-            db.set_state(self.conn, last_error=str(exc), last_error_ts=now)
+            self._record_failure(exc)
             return
         rows = parse_status(status, list(self.settings.channels), fallback_ts=now)
         db.insert_samples(self.conn, rows)
         db.set_state(self.conn, last_ok_ts=now)
+        self.backoff_s = BACKOFF_INITIAL_S
         self._set_online(True)
 
     def maybe_sync_history(self) -> None:
-        if time.monotonic() < self.next_history_sync:
+        if self.paused or time.monotonic() < self.next_history_sync:
             return
         try:
             results = sync_history(self.client, self.conn, self.settings, int(time.time()))
+        except (ShellyAuthError, ShellyRateLimitError) as exc:
+            self._pause(exc)
+            return
         except ShellyError as exc:
             log.warning("History sync failed, retrying later: %s", exc)
             self.next_history_sync = time.monotonic() + self.settings.history_retry_interval_s

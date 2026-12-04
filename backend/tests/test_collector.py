@@ -101,3 +101,49 @@ def test_minimum_power_is_the_lowest_total(tmp_path):
     assert result["watts"] == round(min(r["w"] for r in rows), 1)
     assert result["ts"] is not None
     assert len(result["daily"]) >= 7
+
+
+def _counting_transport(status_code, headers=None):
+    import httpx
+
+    calls = []
+
+    def handler(request):
+        calls.append(request.url.path)
+        return httpx.Response(status_code, headers=headers or {}, json={})
+
+    return httpx.MockTransport(handler), calls
+
+
+def test_auth_failure_pauses_all_requests(tmp_path):
+    from shelly_monitor import collector as collector_module
+
+    transport, calls = _counting_transport(401)
+    collector = Collector(Settings(), ShellyClient("fake", transport=transport), db.connect(str(tmp_path / "t.db")))
+    collector.poll_once()
+    collector.maybe_sync_history()
+    assert len(calls) == 1, "history sync must not run while paused"
+    for _ in range(5):
+        collector.poll_once()
+    assert len(calls) == 1, "no polling while paused"
+    assert collector.paused
+    assert collector.backoff_s == 2 * collector_module.BACKOFF_INITIAL_S
+    assert "authentication failed" in db.get_state(collector.conn, "last_error")
+
+
+def test_rate_limit_honours_retry_after(tmp_path):
+    import time as time_module
+
+    transport, _calls = _counting_transport(429, {"Retry-After": "300"})
+    collector = Collector(Settings(), ShellyClient("fake", transport=transport), db.connect(str(tmp_path / "t.db")))
+    collector.poll_once()
+    assert collector.paused_until - time_module.monotonic() > 290
+
+
+def test_backoff_resets_after_success(tmp_path):
+    fake, client, conn, settings = make(tmp_path, days=1)
+    collector = Collector(settings, client, conn)
+    collector.backoff_s = 480.0
+    collector.poll_once()
+    assert collector.device_online is True
+    assert collector.backoff_s == 60.0

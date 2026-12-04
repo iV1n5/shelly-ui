@@ -38,7 +38,11 @@ Browser ◀── web: nginx + React ──/api──▶ api (FastAPI) ◀──
   downloads the device's 1-minute history into `minutes`, resuming from
   `state.history_synced_until:<channel>` minus 5 min overlap. The Wi-Fi link
   to the device is weak and drops often: this is expected, the history sync
-  fills the gaps. Only online/offline transitions are logged.
+  fills the gaps. Only online/offline transitions are logged. Network errors
+  keep the normal 5 s pace; a 401 (wrong password) or 429 (device lockout,
+  typically after failed logins) pauses every request for 60 s, doubling up to
+  15 min and honouring `Retry-After`, then resets on the next success.
+  Docker Compose expands `$` in `.env`: passwords go in single quotes.
 - The device has two 2022 "factory test" record blocks: ignored via
   `Settings.min_valid_ts`.
 - `analytics.py`: resolution choice (5 s samples up to 6 h, then minute buckets,

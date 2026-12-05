@@ -50,7 +50,15 @@ Change the port with `WEB_PORT` in `.env`.
 
 There is no login: keep it reachable only from your LAN or VPN.
 
-Update after a change: `docker compose up -d --build`.
+Update after a change:
+
+```bash
+./update.sh
+```
+
+It pulls the latest code, rebuilds and restarts every container, then checks
+each API endpoint through the web container and says if something failed. It
+also points out settings in `.env` that the code no longer reads.
 
 ## iPhone
 
@@ -94,7 +102,7 @@ with `cd frontend && npx shadcn@latest add <name>`.
 | `SHELLY_PASSWORD`         | empty                | user is always `admin`                  |
 | `CHANNELS`                | `0:Apartment,1:Car`  | clamp names                             |
 | `CAR_CHANNEL`             | `1`                  | empty to disable charging sessions      |
-| `SUPPLY_LIMIT_W`          | `5750`               | 25 A × 230 V, red line in the charts    |
+| `SUPPLY_LIMIT_A`          | `25`                 | × measured voltage = power limit        |
 | `POLL_INTERVAL_S`         | `5`                  |                                         |
 | `HISTORY_SYNC_INTERVAL_S` | `3600`               | how often to download minute history    |
 | `SAMPLE_RETENTION_DAYS`   | `30`                 | how long to keep 5 s samples            |

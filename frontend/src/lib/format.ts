@@ -13,6 +13,9 @@ export const wattsText = (watts: number | null | undefined) => {
   return `${value} ${unit}`
 }
 
+export const voltText = (volts: number | null | undefined, digits = 1) =>
+  volts == null ? '–' : `${volts.toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits })} V`
+
 export const kwhText = (kwh: number | null | undefined, digits = 1) =>
   kwh == null ? '–' : `${kwh.toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits })} kWh`
 

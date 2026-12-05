@@ -7,7 +7,8 @@ export type AppConfig = {
   car_channel: number | null
   timezone: string
   poll_interval_s: number
-  supply_limit_w: number
+  supply_limit_a: number
+  nominal_voltage_v: number
 }
 
 export type Reading = {
@@ -30,6 +31,9 @@ export type LiveResponse = {
   last_error_ts: number | null
   last_history_sync_ts: number | null
   total_power_w: number
+  voltage: number | null
+  /** supply_limit_a at the voltage measured now. */
+  supply_limit_w: number
   channels: { id: number; name: string; reading: Reading | null; today_kwh: number }[]
 }
 
@@ -39,7 +43,12 @@ export type PowerResponse = {
   to: number
   resolution_s: number
   series: Record<string, PowerPoint[]>
+  /** The supply limit over time: rated current times the voltage of the moment. */
+  limit: { ts: number; w: number }[]
 }
+
+export type VoltagePoint = { ts: number; avg: number | null; min: number | null; max: number | null }
+export type VoltageResponse = { from: number; to: number; resolution_s: number; points: VoltagePoint[] }
 
 export type EnergyResponse = {
   period: 'hour' | 'day' | 'month'
@@ -77,6 +86,7 @@ export const api = {
   config: () => getJson<AppConfig>('/config'),
   live: () => getJson<LiveResponse>('/live'),
   power: (from: number, to: number) => getJson<PowerResponse>('/power', { from, to }),
+  voltage: (from: number, to: number) => getJson<VoltageResponse>('/voltage', { from, to }),
   energy: (period: 'day' | 'month', from: string, to: string) => getJson<EnergyResponse>('/energy', { period, from, to }),
   energyHours: (hours: number) => getJson<EnergyResponse>('/energy', { period: 'hour', hours }),
   sessions: (days: number) => getJson<SessionsResponse>('/sessions', { days }),

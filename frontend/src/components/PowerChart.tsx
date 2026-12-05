@@ -1,4 +1,4 @@
-import { Area, AreaChart, CartesianGrid, ReferenceLine, XAxis, YAxis } from 'recharts'
+import { Area, CartesianGrid, ComposedChart, Line, XAxis, YAxis } from 'recharts'
 
 import { ChartContainer, ChartTooltip } from '@/components/ui/chart'
 import { useTouchTooltip } from '@/hooks/useTouchTooltip'
@@ -13,19 +13,31 @@ type Row = { ts: number; [key: string]: number | null }
 
 const HEIGHT = 'h-64 sm:h-80'
 
-export function PowerChart({ data, config }: { data: PowerResponse | null; config: AppConfig | null }) {
+// The limit line joins the chart once the load reaches this share of it; below
+// that it would only squash the curves.
+const NEAR_LIMIT_SHARE = 0.75
+
+/** `limitW` (the limit now) stands in where there is no voltage history. */
+type Props = { data: PowerResponse | null; config: AppConfig | null; limitW: number | undefined }
+
+export function PowerChart({ data, config, limitW }: Props) {
   const touch = useTouchTooltip()
   if (!data || !config) return <div className={HEIGHT} />
-  const rows = mergeSeries(data)
+  const rows = withLimit(mergeSeries(data), data.limit ?? [], limitW)
   if (!rows.length) return <EmptyState>No data in this range.</EmptyState>
 
   const channels = config.channels
   const chartConfig = channelChartConfig(config)
   const span = data.to - data.from
+  const total = (row: Row) => channels.reduce((sum, c) => sum + (row[`ch${c.id}`] ?? 0), 0)
+  const peak = Math.max(...rows.map(total))
+  const limits = rows.flatMap((row) => (row.limit == null ? [] : [row.limit]))
+  const nearLimit = limits.length > 0 && peak >= NEAR_LIMIT_SHARE * Math.min(...limits)
+  const ticks = powerTicks(nearLimit ? Math.max(peak, ...limits) : peak)
 
   return (
     <ChartContainer config={chartConfig} className={`aspect-auto w-full ${HEIGHT}`} {...touch.containerProps}>
-      <AreaChart data={rows} margin={{ top: 8, right: 4, left: 0, bottom: 0 }}>
+      <ComposedChart data={rows} margin={{ top: 8, right: 4, left: 0, bottom: 0 }}>
         <defs>
           {channels.map((c) => (
             <linearGradient key={c.id} id={`power-fill-${c.id}`} x1="0" y1="0" x2="0" y2="1">
@@ -46,16 +58,18 @@ export function PowerChart({ data, config }: { data: PowerResponse | null; confi
         />
         <YAxis
           width={64}
+          domain={[0, ticks[ticks.length - 1]]}
+          ticks={ticks}
+          // Fixed to the load, so the limit line stays out until the load comes near it.
+          allowDataOverflow
           tickFormatter={(w: number) => (w >= 1000 ? `${(w / 1000).toLocaleString('en-GB')} kW` : `${w} W`)}
           {...axisProps}
         />
-        <ReferenceLine y={config.supply_limit_w} stroke="var(--destructive)" strokeOpacity={0.7} strokeDasharray="2 4" ifOverflow="hidden" />
         <ChartTooltip
           active={touch.active}
           content={({ active, payload, label }) => {
             if (!active || !payload?.length) return null
             const row = payload[0].payload as Row
-            const total = channels.reduce((sum, c) => sum + (row[`ch${c.id}`] ?? 0), 0)
             return (
               <TooltipBox
                 title={dateTimeText(Number(label))}
@@ -65,7 +79,8 @@ export function PowerChart({ data, config }: { data: PowerResponse | null; confi
                     value: wattsText(row[`ch${c.id}`]),
                     color: `var(--color-ch${c.id})`,
                   })),
-                  { label: 'Total', value: wattsText(total), strong: true },
+                  { label: 'Total', value: wattsText(total(row)), strong: true },
+                  ...(row.limit == null ? [] : [{ label: 'Limit', value: wattsText(row.limit) }]),
                 ]}
               />
             )
@@ -90,7 +105,17 @@ export function PowerChart({ data, config }: { data: PowerResponse | null; confi
             />
           )
         })}
-      </AreaChart>
+        <Line
+          dataKey="limit"
+          stroke="var(--destructive)"
+          strokeOpacity={0.7}
+          strokeDasharray="2 4"
+          strokeWidth={1}
+          dot={false}
+          activeDot={false}
+          isAnimationActive={false}
+        />
+      </ComposedChart>
     </ChartContainer>
   )
 }
@@ -105,4 +130,25 @@ function mergeSeries(data: PowerResponse): Row[] {
     }
   }
   return [...byTs.values()].sort((a, b) => a.ts - b.ts)
+}
+
+/** Adds the supply limit to every row, interpolated from the coarser limit series. */
+function withLimit(rows: Row[], limit: PowerResponse['limit'], fallbackW: number | undefined): Row[] {
+  let i = 0
+  for (const row of rows) {
+    while (i < limit.length - 1 && limit[i + 1].ts <= row.ts) i++
+    const [a, b] = [limit[i], limit[i + 1]]
+    if (!a) row.limit = fallbackW ?? null
+    else if (!b || row.ts <= a.ts) row.limit = a.w
+    else row.limit = a.w + ((b.w - a.w) * (row.ts - a.ts)) / (b.ts - a.ts)
+  }
+  return rows
+}
+
+/** Round ticks from zero to just above `top`: four or five steps of 1, 2, 2.5 or 5 × 10ⁿ W. */
+function powerTicks(top: number): number[] {
+  const max = Math.max(top, 100) * 1.05
+  const magnitude = 10 ** Math.floor(Math.log10(max / 4))
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * magnitude).find((s) => s >= max / 4) ?? 10 * magnitude
+  return Array.from({ length: Math.ceil(max / step) + 1 }, (_, i) => i * step)
 }

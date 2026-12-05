@@ -7,7 +7,7 @@ import { channelChartConfig, channelColor } from '@/lib/channels'
 import { kwhText, periodLabel, periodTitle } from '@/lib/format'
 
 import { axisProps, TooltipBox } from './ChartTooltip'
-import { EmptyState } from './Section'
+import { EmptyState, Figure } from './Section'
 
 export function EnergyChart({ data, config }: { data: EnergyResponse | null; config: AppConfig | null }) {
   const touch = useTouchTooltip()
@@ -72,18 +72,6 @@ export function EnergyChart({ data, config }: { data: EnergyResponse | null; con
           ))}
         </BarChart>
       </ChartContainer>
-    </div>
-  )
-}
-
-function Figure({ label, value, color }: { label: string; value: string; color?: string }) {
-  return (
-    <div>
-      <dt className="flex items-center gap-1.5 text-sm text-muted-foreground">
-        {color && <span aria-hidden className="size-2 rounded-full" style={{ background: color }} />}
-        {label}
-      </dt>
-      <dd className="text-xl font-semibold tracking-tight tabular-nums">{value}</dd>
     </div>
   )
 }

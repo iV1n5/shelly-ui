@@ -13,16 +13,19 @@ LIVE_SAMPLE_MAX_SPAN_S = 6 * 3600
 # Aim for roughly this many points per series, whatever the span.
 TARGET_POINTS = 1500
 BUCKET_SIZES_S = (60, 300, 900, 1800, 3600, 3 * 3600, 6 * 3600, 86400)
+# Voltage barely moves: fewer, averaged points with a min-max band read better.
+VOLTAGE_TARGET_POINTS = 300
+SAMPLE_BUCKET_SIZES_S = (5, 15, 30, 60, 120)
 
 # Watt-hours in one minute -> average watts over that minute.
 WH_PER_MINUTE_TO_W = 60.0
 
 
-def choose_bucket(span_s: int) -> int:
-    for bucket in BUCKET_SIZES_S:
-        if span_s / bucket <= TARGET_POINTS:
+def choose_bucket(span_s: int, target: int = TARGET_POINTS, sizes: tuple[int, ...] = BUCKET_SIZES_S) -> int:
+    for bucket in sizes:
+        if span_s / bucket <= target:
             return bucket
-    return BUCKET_SIZES_S[-1]
+    return sizes[-1]
 
 
 def _utc_offset_s(ts: int, tz: ZoneInfo) -> int:
@@ -77,27 +80,29 @@ def power_series(conn: sqlite3.Connection, channel: int, start: int, end: int, t
 
 
 def voltage_series(conn: sqlite3.Connection, channel: int, start: int, end: int, tz: ZoneInfo) -> dict:
-    """Mains voltage. Points are {ts, avg, min, max} in volts."""
+    """Mains voltage. Points are {ts, avg, min, max} in volts, about VOLTAGE_TARGET_POINTS of them."""
     span = end - start
-    if span <= LIVE_SAMPLE_MAX_SPAN_S:
-        rows = conn.execute(
-            "SELECT ts, voltage FROM samples WHERE channel = ? AND ts >= ? AND ts < ? ORDER BY ts",
-            (channel, start, end),
-        ).fetchall()
-        points = [{"ts": r["ts"], "avg": r["voltage"], "min": r["voltage"], "max": r["voltage"]} for r in rows]
-        return {"resolution_s": 5, "points": points}
-
-    bucket = choose_bucket(span)
     offset = _utc_offset_s(start, tz)
-    rows = conn.execute(
+    if span <= LIVE_SAMPLE_MAX_SPAN_S:
+        bucket = choose_bucket(span, VOLTAGE_TARGET_POINTS, SAMPLE_BUCKET_SIZES_S)
+        query = """
+            SELECT ((ts + :offset) / :bucket) * :bucket - :offset AS bucket_ts,
+                   AVG(voltage) AS avg_v, MIN(voltage) AS min_v, MAX(voltage) AS max_v
+            FROM samples
+            WHERE channel = :channel AND ts >= :start AND ts < :end AND voltage > 0
+            GROUP BY bucket_ts ORDER BY bucket_ts
         """
-        SELECT ((ts + :offset) / :bucket) * :bucket - :offset AS bucket_ts,
-               AVG(avg_voltage) AS avg_v, MIN(min_voltage) AS min_v, MAX(max_voltage) AS max_v
-        FROM minutes
-        WHERE channel = :channel AND ts >= :start AND ts < :end AND avg_voltage > 0
-        GROUP BY bucket_ts ORDER BY bucket_ts
-        """,
-        {"offset": offset, "bucket": bucket, "channel": channel, "start": start, "end": end},
+    else:
+        bucket = choose_bucket(span, VOLTAGE_TARGET_POINTS)
+        query = """
+            SELECT ((ts + :offset) / :bucket) * :bucket - :offset AS bucket_ts,
+                   AVG(avg_voltage) AS avg_v, MIN(min_voltage) AS min_v, MAX(max_voltage) AS max_v
+            FROM minutes
+            WHERE channel = :channel AND ts >= :start AND ts < :end AND avg_voltage > 0
+            GROUP BY bucket_ts ORDER BY bucket_ts
+        """
+    rows = conn.execute(
+        query, {"offset": offset, "bucket": bucket, "channel": channel, "start": start, "end": end}
     ).fetchall()
     points = [
         {"ts": r["bucket_ts"] + bucket // 2, "avg": _round(r["avg_v"], 1),

@@ -51,9 +51,14 @@ Browser ◀── web: nginx + React ──/api──▶ api (FastAPI) ◀──
   today's kWh from the cumulative counter, charging sessions (> 300 W, gaps ≤ 15 min),
   minimum power (lowest total of the per-minute `min_act_power` over 7 days,
   plus daily minima): the always-on floor of the house.
-- `api.py`: `/api/config`, `/api/live`, `/api/power`, `/api/energy`,
-  `/api/sessions`, `/api/minimum`, plus `/api/voltage` (not used by the UI
-  any more; kept because it is cheap). OpenAPI docs at `/api/docs`.
+- `api.py`: `/api/config`, `/api/live`, `/api/power`, `/api/voltage`,
+  `/api/energy`, `/api/sessions`, `/api/minimum`. OpenAPI docs at `/api/docs`.
+  The supply limit is dynamic: `/api/live` returns `SUPPLY_LIMIT_A` (25 A)
+  times the voltage measured now (230 V nominal without a reading), because
+  the breaker trips on current, not power; `/api/power` also returns it over
+  time (`limit`), the red dashed line of the power chart, which only enters the
+  chart's y range once the load reaches 75% of it. Voltage charts use ~300 averaged
+  points with a min-max band, also from the 5 s samples for spans up to 6 h.
 - `dev/fake_shelly.py`: fake device with plausible data, used by tests and for
   local development without the real meter.
 
@@ -86,8 +91,11 @@ neutral theme, Geist font), Recharts through shadcn's `ChartContainer`.
 - Page structure: `App.tsx` → `StatusLine` (connection badge), `LivePanel`
   (total + per-channel cards and the bar against the 25 A supply limit),
   `SectionCard`s with a `ToggleGroup` for the range of `PowerChart` and
-  `EnergyChart`, then `MinimumPower` and `ChargingSessions`. Voltage is collected
-  but intentionally not shown.
+  `EnergyChart`, then `MinimumPower` and `ChargingSessions`, then `VoltageNow`
+  (live voltage and the limit it allows) and `VoltageChart`.
+- On touch screens `useTouchTooltip` decides when chart tooltips show: a tap
+  or a sideways drag opens them, scrolling or a touch outside closes them
+  (Recharts alone opens them on any touchmove and never closes them).
 - Data fetching: `usePolling` (no external state library); chosen ranges are
   remembered in `localStorage` via `useStoredState`.
 - iPhone home-screen app: `public/manifest.webmanifest`,
@@ -104,11 +112,15 @@ npm run build
 
 ## Deployment
 
-`docker compose up -d --build` on the server, with `.env` copied from
-`.env.example` and `./data` owned by uid 1000. The `web` container (nginx)
-serves the build and proxies `/api` to the `api` container; it is published
-directly on host port 8090 (`WEB_PORT`), plain http, no reverse proxy on the
-host. Same model as the owner's qbit-ui project (port 8457). See README.md.
+Deployed on the owner's home server with Docker Compose, `.env` copied from
+`.env.example` and `./data` owned by uid 1000. The owner updates it with
+`./update.sh`: `git pull --ff-only`, `docker compose up -d --build`, then a
+check of every API endpoint through nginx. Keep its endpoint list in step with
+the API. The `web` container (nginx) serves the build and proxies `/api` to the
+`api` container, re-resolving it through Docker's DNS because a rebuilt `api`
+gets a new address; it is published directly on host port 8090 (`WEB_PORT`),
+plain http, no reverse proxy on the host. Same model as the owner's qbit-ui
+project (port 8457). See README.md.
 
 ## Open points
 
@@ -120,9 +132,8 @@ host. Same model as the owner's qbit-ui project (port 8457). See README.md.
    thousands) = cumulative: then convert with differences in
    `shelly_client.record_to_minute_row` / `collector.sync_history`. Until then,
    implausible records are skipped with a warning.
-2. Not yet deployed on the server.
-3. Charts: the owner has used MUI X Charts before. Current choice is Recharts
+2. Charts: the owner has used MUI X Charts before. Current choice is Recharts
    via shadcn `chart` to stay within the shadcn design system and avoid the
    MUI/Emotion dependency. Revisit only if a needed chart type is missing.
-4. Possible next features: tariff/cost (deliberately postponed), load
+3. Possible next features: tariff/cost (deliberately postponed), load
    management using the device's relay when the total nears the supply limit.

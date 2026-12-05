@@ -60,7 +60,8 @@ def config() -> dict:
         "car_channel": settings.car_channel,
         "timezone": settings.timezone,
         "poll_interval_s": settings.poll_interval_s,
-        "supply_limit_w": settings.supply_limit_w,
+        "supply_limit_a": settings.supply_limit_a,
+        "nominal_voltage_v": settings.nominal_voltage_v,
     }
 
 
@@ -80,6 +81,8 @@ def live(conn: sqlite3.Connection = Depends(get_conn)) -> dict:
         })
     state = {r["key"]: r["value"] for r in conn.execute("SELECT key, value FROM state")}
     last_ok = int(state["last_ok_ts"]) if state.get("last_ok_ts") else None
+    # Both clamps sit on the same phase: the first voltage reading stands for both.
+    voltage = next((c["reading"]["voltage"] for c in channels if c["reading"] and c["reading"]["voltage"]), None)
     return {
         "now": now,
         "online": last_ok is not None and now - last_ok <= ONLINE_MAX_AGE_S,
@@ -88,8 +91,16 @@ def live(conn: sqlite3.Connection = Depends(get_conn)) -> dict:
         "last_error_ts": int(state["last_error_ts"]) if state.get("last_error_ts") else None,
         "last_history_sync_ts": int(state["last_history_sync_ts"]) if state.get("last_history_sync_ts") else None,
         "total_power_w": sum((c["reading"] or {}).get("act_power") or 0 for c in channels),
+        "voltage": voltage,
+        # The supply's rated current at the voltage measured now.
+        "supply_limit_w": round(settings.supply_limit_a * (voltage or settings.nominal_voltage_v)),
         "channels": channels,
     }
+
+
+def _voltage_channel() -> int:
+    # Both clamps sit on the same phase, so the first channel's voltage is enough.
+    return next(iter(settings.channels))
 
 
 @app.get("/api/power")
@@ -101,8 +112,11 @@ def power(
     start, end = _time_range(start, end)
     series = {str(cid): analytics.power_series(conn, cid, start, end, settings.tz) for cid in settings.channels}
     resolution = max((s["resolution_s"] for s in series.values()), default=5)
+    # The supply limit over time: the rated current at the (averaged) voltage of the moment.
+    voltage = analytics.voltage_series(conn, _voltage_channel(), start, end, settings.tz)["points"]
+    limit = [{"ts": p["ts"], "w": round(settings.supply_limit_a * p["avg"])} for p in voltage if p["avg"]]
     return {"from": start, "to": end, "resolution_s": resolution,
-            "series": {cid: s["points"] for cid, s in series.items()}}
+            "series": {cid: s["points"] for cid, s in series.items()}, "limit": limit}
 
 
 @app.get("/api/voltage")
@@ -112,9 +126,7 @@ def voltage(
     conn: sqlite3.Connection = Depends(get_conn),
 ) -> dict:
     start, end = _time_range(start, end)
-    # Both clamps sit on the same phase, so the first channel's voltage is enough.
-    channel = next(iter(settings.channels))
-    result = analytics.voltage_series(conn, channel, start, end, settings.tz)
+    result = analytics.voltage_series(conn, _voltage_channel(), start, end, settings.tz)
     return {"from": start, "to": end, **result}
 
 

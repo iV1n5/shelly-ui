@@ -29,10 +29,13 @@ def test_endpoints(tmp_path, monkeypatch):
     assert live["online"] is True
     assert len(live["channels"]) == 2
     assert live["channels"][0]["today_kwh"] >= 0
+    assert live["voltage"] == live["channels"][0]["reading"]["voltage"] > 0
+    assert live["supply_limit_w"] == round(25 * live["voltage"])
 
     power = http.get("/api/power", params={"from": now - 86400, "to": now}).json()
     assert power["resolution_s"] == 60
     assert set(power["series"]) == {"0", "1"}
+    assert power["limit"] and all(5000 < p["w"] < 6500 for p in power["limit"])
 
     energy = http.get("/api/energy", params={"period": "day"}).json()
     assert energy["rows"] and "0" in energy["rows"][-1]["kwh"]
@@ -41,7 +44,10 @@ def test_endpoints(tmp_path, monkeypatch):
     assert hourly["to"] == api.analytics.hour_label(now, api.settings.tz)
     assert sum(r["kwh"].get("0", 0) for r in hourly["rows"]) > 0
 
-    assert http.get("/api/voltage").status_code == 200
+    voltage = http.get("/api/voltage", params={"from": now - 86400, "to": now}).json()
+    assert voltage["resolution_s"] == 300 and voltage["points"][-1]["min"] <= voltage["points"][-1]["max"]
+    recent = http.get("/api/voltage", params={"from": now - 3600, "to": now + 1}).json()
+    assert recent["resolution_s"] == 15 and recent["points"][-1]["avg"] == live["voltage"]
     assert "sessions" in http.get("/api/sessions").json()
     minimum = http.get("/api/minimum").json()
     assert minimum["watts"] is not None and minimum["daily"]

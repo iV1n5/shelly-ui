@@ -28,8 +28,10 @@ class Settings:
     timezone: str = "Europe/Rome"
     channels: dict[int, str] = field(default_factory=lambda: {0: "Apartment", 1: "Car"})
     car_channel: int | None = 1
-    # Power available from the grid meter: 25 A x 230 V. Drawn as the red line.
-    supply_limit_w: float = 5750.0
+    # Rated current of the supply. The usable power is this times the measured voltage.
+    supply_limit_a: float = 25.0
+    # Stands in for the measured voltage while there is no reading.
+    nominal_voltage_v: float = 230.0
     poll_interval_s: float = 5.0
     history_sync_interval_s: float = 3600.0
     history_retry_interval_s: float = 300.0
@@ -54,7 +56,7 @@ def load_settings() -> Settings:
         timezone=env.get("TZ", Settings.timezone),
         channels=_parse_channels(env.get("CHANNELS", "0:Apartment,1:Car")),
         car_channel=int(car_raw) if car_raw else None,
-        supply_limit_w=float(env.get("SUPPLY_LIMIT_W", 5750)),
+        supply_limit_a=float(env.get("SUPPLY_LIMIT_A", 25)),
         poll_interval_s=float(env.get("POLL_INTERVAL_S", 5)),
         history_sync_interval_s=float(env.get("HISTORY_SYNC_INTERVAL_S", 3600)),
         sample_retention_days=int(env.get("SAMPLE_RETENTION_DAYS", 30)),

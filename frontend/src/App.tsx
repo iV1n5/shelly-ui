@@ -5,11 +5,13 @@ import { MinimumPower } from '@/components/MinimumPower'
 import { PowerChart } from '@/components/PowerChart'
 import { SectionCard } from '@/components/Section'
 import { StatusLine } from '@/components/StatusLine'
+import { VoltageChart, VoltageNow } from '@/components/Voltage'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { usePolling, useStoredState } from '@/hooks/usePolling'
 import { api } from '@/lib/api'
 import { isoDay } from '@/lib/format'
 
+/** Time ranges of the power and voltage charts. */
 const POWER_RANGES = {
   '1h': { label: '1 h', seconds: 3600 },
   '6h': { label: '6 h', seconds: 6 * 3600 },
@@ -43,20 +45,15 @@ function fetchEnergy(range: EnergyRange) {
 export default function App() {
   const [powerRange, setPowerRange] = useStoredState<PowerRange>('power-range', '24h', Object.keys(POWER_RANGES) as PowerRange[])
   const [energyRange, setEnergyRange] = useStoredState<EnergyRange>('energy-range', '30d', Object.keys(ENERGY_RANGES) as EnergyRange[])
+  const [voltageRange, setVoltageRange] = useStoredState<PowerRange>('voltage-range', '24h', Object.keys(POWER_RANGES) as PowerRange[])
 
   const config = usePolling(api.config, 10 * 60_000)
   const live = usePolling(api.live, 5_000)
 
-  const powerSpan = POWER_RANGES[powerRange].seconds
-  const shortRange = powerSpan <= 6 * 3600
-  const power = usePolling(
-    () => {
-      const now = Math.floor(Date.now() / 1000)
-      return api.power(now - powerSpan, now)
-    },
-    shortRange ? 15_000 : 300_000,
-    [powerRange],
-  )
+  const power = usePolling(() => api.power(...lastSeconds(powerRange)), refreshMs(powerRange), [powerRange])
+  const voltage = usePolling(() => api.voltage(...lastSeconds(voltageRange)), refreshMs(voltageRange), [voltageRange])
+  // The supply's current at the voltage measured now; nominal voltage until the first reading.
+  const limitW = live.data?.supply_limit_w ?? (config.data && config.data.supply_limit_a * config.data.nominal_voltage_v)
 
   const hourlyEnergy = ENERGY_RANGES[energyRange].period === 'hour'
   const energy = usePolling(() => fetchEnergy(energyRange), hourlyEnergy ? 60_000 : 600_000, [energyRange])
@@ -80,7 +77,7 @@ export default function App() {
           <RangeToggle label="Power chart range" value={powerRange} options={POWER_RANGES} onChange={setPowerRange} />
         }
       >
-        <PowerChart data={power.data} config={config.data} />
+        <PowerChart data={power.data} config={config.data} limitW={limitW ?? undefined} />
       </SectionCard>
 
       <SectionCard
@@ -102,9 +99,32 @@ export default function App() {
           </SectionCard>
         )}
       </div>
+
+      <div className="grid gap-4 sm:gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+        <SectionCard title="Voltage">
+          <VoltageNow live={live.data} config={config.data} />
+        </SectionCard>
+        <SectionCard
+          title="Voltage history"
+          action={
+            <RangeToggle label="Voltage chart range" value={voltageRange} options={POWER_RANGES} onChange={setVoltageRange} />
+          }
+        >
+          <VoltageChart data={voltage.data} config={config.data} />
+        </SectionCard>
+      </div>
     </div>
   )
 }
+
+/** `from` and `to` of a chart range ending now, in Unix seconds. */
+function lastSeconds(range: PowerRange): [number, number] {
+  const now = Math.floor(Date.now() / 1000)
+  return [now - POWER_RANGES[range].seconds, now]
+}
+
+/** Short ranges come from the 5 s samples and move quickly; longer ones from minute history. */
+const refreshMs = (range: PowerRange) => (POWER_RANGES[range].seconds <= 6 * 3600 ? 15_000 : 300_000)
 
 function RangeToggle<T extends string>({
   label,

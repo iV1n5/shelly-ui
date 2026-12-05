@@ -28,3 +28,16 @@ export function SectionCard({ title, description, action, children, className }:
 export function EmptyState({ children }: { children: ReactNode }) {
   return <p className="py-10 text-center text-sm text-muted-foreground">{children}</p>
 }
+
+/** A labelled figure above a chart, inside a <dl>. */
+export function Figure({ label, value, color }: { label: string; value: string; color?: string }) {
+  return (
+    <div>
+      <dt className="flex items-center gap-1.5 text-sm text-muted-foreground">
+        {color && <span aria-hidden className="size-2 rounded-full" style={{ background: color }} />}
+        {label}
+      </dt>
+      <dd className="text-xl font-semibold tracking-tight tabular-nums">{value}</dd>
+    </div>
+  )
+}

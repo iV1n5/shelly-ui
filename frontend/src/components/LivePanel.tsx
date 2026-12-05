@@ -9,8 +9,8 @@ type Props = { live: LiveResponse | null; config: AppConfig | null }
 /** Placeholder shown instead of a reading when the device is offline. */
 const NO_READING = '–'
 
-// Colour stops as shares of the supply limit, so they follow SUPPLY_LIMIT_W.
-// With the 5.75 kW limit: green up to 3.0 kW, the car's amber at 4.4 kW, red at the limit.
+// Colour stops as shares of the supply limit, so they follow it as the voltage moves.
+// At 25 A and 230 V (5.75 kW): green up to 3.0 kW, the car's amber at 4.4 kW, red at the limit.
 const GREEN_UNTIL_SHARE = 3.0 / 5.75
 const WARNING_SHARE = 4.4 / 5.75
 
@@ -33,7 +33,7 @@ function loadColor(watts: number, limitW: number): string {
 export function LivePanel({ live, config }: Props) {
   const online = live?.online ?? false
   const total = formatWatts(online && live ? live.total_power_w : null)
-  const color = online && live && config ? loadColor(live.total_power_w, config.supply_limit_w) : undefined
+  const color = online && live ? loadColor(live.total_power_w, live.supply_limit_w) : undefined
 
   return (
     <section aria-label="Live consumption" className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
@@ -77,7 +77,7 @@ export function LivePanel({ live, config }: Props) {
 
 /** Live load as a stacked bar against the supply limit of the meter. */
 function CapacityBar({ live, config }: { live: LiveResponse; config: AppConfig }) {
-  const limit = config.supply_limit_w
+  const limit = live.supply_limit_w
   const scaleMax = Math.max(limit * 1.12, live.total_power_w * 1.05)
   const share = live.total_power_w / limit
   const percent = (watts: number) => `${Math.min(100, (watts / scaleMax) * 100)}%`

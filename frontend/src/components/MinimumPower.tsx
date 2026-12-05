@@ -1,6 +1,7 @@
 import { Bar, BarChart } from 'recharts'
 
 import { ChartContainer, ChartTooltip, type ChartConfig } from '@/components/ui/chart'
+import { useTouchTooltip } from '@/hooks/useTouchTooltip'
 import type { MinimumResponse } from '@/lib/api'
 import { dateTimeText, dayLabel, kwhText, wattsText } from '@/lib/format'
 
@@ -10,6 +11,7 @@ import { EmptyState } from './Section'
 const chartConfig = { watts: { label: 'Minimum', color: 'var(--chart-1)' } } satisfies ChartConfig
 
 export function MinimumPower({ data }: { data: MinimumResponse | null }) {
+  const touch = useTouchTooltip()
   if (!data) return null
   if (data.watts == null || data.ts == null) return <EmptyState>No history yet.</EmptyState>
 
@@ -22,9 +24,10 @@ export function MinimumPower({ data }: { data: MinimumResponse | null }) {
           <span>≈ {kwhText(data.yearly_kwh, 0)} / year</span>
         </p>
       </div>
-      <ChartContainer config={chartConfig} className="aspect-auto h-20 w-full">
+      <ChartContainer config={chartConfig} className="aspect-auto h-20 w-full" {...touch.containerProps}>
         <BarChart data={data.daily} margin={{ top: 4, right: 0, left: 0, bottom: 0 }}>
           <ChartTooltip
+            active={touch.active}
             cursor={{ fill: 'var(--muted)', opacity: 0.6 }}
             content={({ active, payload }) => {
               if (!active || !payload?.length) return null

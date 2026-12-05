@@ -1,6 +1,7 @@
 import { Area, AreaChart, CartesianGrid, ReferenceLine, XAxis, YAxis } from 'recharts'
 
 import { ChartContainer, ChartTooltip } from '@/components/ui/chart'
+import { useTouchTooltip } from '@/hooks/useTouchTooltip'
 import type { AppConfig, PowerResponse } from '@/lib/api'
 import { channelChartConfig } from '@/lib/channels'
 import { dateTimeText, timeText, wattsText } from '@/lib/format'
@@ -13,6 +14,7 @@ type Row = { ts: number; [key: string]: number | null }
 const HEIGHT = 'h-64 sm:h-80'
 
 export function PowerChart({ data, config }: { data: PowerResponse | null; config: AppConfig | null }) {
+  const touch = useTouchTooltip()
   if (!data || !config) return <div className={HEIGHT} />
   const rows = mergeSeries(data)
   if (!rows.length) return <EmptyState>No data in this range.</EmptyState>
@@ -22,7 +24,7 @@ export function PowerChart({ data, config }: { data: PowerResponse | null; confi
   const span = data.to - data.from
 
   return (
-    <ChartContainer config={chartConfig} className={`aspect-auto w-full ${HEIGHT}`}>
+    <ChartContainer config={chartConfig} className={`aspect-auto w-full ${HEIGHT}`} {...touch.containerProps}>
       <AreaChart data={rows} margin={{ top: 8, right: 4, left: 0, bottom: 0 }}>
         <defs>
           {channels.map((c) => (
@@ -49,6 +51,7 @@ export function PowerChart({ data, config }: { data: PowerResponse | null; confi
         />
         <ReferenceLine y={config.supply_limit_w} stroke="var(--destructive)" strokeOpacity={0.7} strokeDasharray="2 4" ifOverflow="hidden" />
         <ChartTooltip
+          active={touch.active}
           content={({ active, payload, label }) => {
             if (!active || !payload?.length) return null
             const row = payload[0].payload as Row
@@ -82,6 +85,7 @@ export function PowerChart({ data, config }: { data: PowerResponse | null; confi
               fill={`url(#power-fill-${channel.id})`}
               fillOpacity={1}
               strokeWidth={1.75}
+              activeDot={touch.active !== false}
               isAnimationActive={false}
             />
           )

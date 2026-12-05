@@ -1,6 +1,7 @@
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts'
 
 import { ChartContainer, ChartTooltip } from '@/components/ui/chart'
+import { useTouchTooltip } from '@/hooks/useTouchTooltip'
 import type { AppConfig, EnergyResponse } from '@/lib/api'
 import { channelChartConfig, channelColor } from '@/lib/channels'
 import { dayLabel, kwhText } from '@/lib/format'
@@ -9,6 +10,7 @@ import { axisProps, TooltipBox } from './ChartTooltip'
 import { EmptyState } from './Section'
 
 export function EnergyChart({ data, config }: { data: EnergyResponse | null; config: AppConfig | null }) {
+  const touch = useTouchTooltip()
   if (!data || !config) return <div className="h-80" />
   if (!data.rows.length) return <EmptyState>No history for this period yet.</EmptyState>
 
@@ -31,12 +33,13 @@ export function EnergyChart({ data, config }: { data: EnergyResponse | null; con
         ))}
         <Figure label={data.period === 'day' ? 'Daily average' : 'Monthly average'} value={kwhText(average)} />
       </dl>
-      <ChartContainer config={chartConfig} className="aspect-auto h-64 w-full">
+      <ChartContainer config={chartConfig} className="aspect-auto h-64 w-full" {...touch.containerProps}>
         <BarChart data={rows} margin={{ top: 8, right: 4, left: 0, bottom: 0 }} barCategoryGap="28%">
           <CartesianGrid vertical={false} strokeDasharray="3 4" />
           <XAxis dataKey="period" tickFormatter={dayLabel} minTickGap={16} {...axisProps} />
           <YAxis width={40} tickFormatter={(v: number) => v.toLocaleString('en-GB')} {...axisProps} />
           <ChartTooltip
+            active={touch.active}
             cursor={{ fill: 'var(--muted)', opacity: 0.6 }}
             content={({ active, payload, label }) => {
               if (!active || !payload?.length) return null

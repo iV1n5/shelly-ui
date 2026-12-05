@@ -91,8 +91,9 @@ neutral theme, Geist font), Recharts through shadcn's `ChartContainer`.
 - Page structure: `App.tsx` → `StatusLine` (connection badge), `LivePanel`
   (total + per-channel cards and the bar against the 25 A supply limit),
   `SectionCard`s with a `ToggleGroup` for the range of `PowerChart` and
-  `EnergyChart`, then `MinimumPower` and `ChargingSessions`, then `VoltageNow`
-  (live voltage and the limit it allows) and `VoltageChart`.
+  `EnergyChart`, then `MinimumPower` and `ChargingSessions`, then one Voltage
+  card (`VoltageChart`): the live voltage and the limit it allows on the left,
+  the range's min and max in grey on the right, the history chart below.
 - On touch screens `useTouchTooltip` decides when chart tooltips show: a tap
   or a sideways drag opens them, scrolling or a touch outside closes them
   (Recharts alone opens them on any touchmove and never closes them).

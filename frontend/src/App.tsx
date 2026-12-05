@@ -5,7 +5,7 @@ import { MinimumPower } from '@/components/MinimumPower'
 import { PowerChart } from '@/components/PowerChart'
 import { SectionCard } from '@/components/Section'
 import { StatusLine } from '@/components/StatusLine'
-import { VoltageChart, VoltageNow } from '@/components/Voltage'
+import { VoltageChart } from '@/components/Voltage'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { usePolling, useStoredState } from '@/hooks/usePolling'
 import { api } from '@/lib/api'
@@ -100,19 +100,14 @@ export default function App() {
         )}
       </div>
 
-      <div className="grid gap-4 sm:gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-        <SectionCard title="Voltage">
-          <VoltageNow live={live.data} config={config.data} />
-        </SectionCard>
-        <SectionCard
-          title="Voltage history"
-          action={
-            <RangeToggle label="Voltage chart range" value={voltageRange} options={POWER_RANGES} onChange={setVoltageRange} />
-          }
-        >
-          <VoltageChart data={voltage.data} config={config.data} />
-        </SectionCard>
-      </div>
+      <SectionCard
+        title="Voltage"
+        action={
+          <RangeToggle label="Voltage chart range" value={voltageRange} options={POWER_RANGES} onChange={setVoltageRange} />
+        }
+      >
+        <VoltageChart data={voltage.data} live={live.data} config={config.data} />
+      </SectionCard>
     </div>
   )
 }

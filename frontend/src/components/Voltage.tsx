@@ -54,8 +54,14 @@ function VoltageNow({ live, config }: { live: LiveResponse | null; config: AppCo
 
   return (
     <div>
-      <p className={cn('text-4xl font-semibold tracking-tight tabular-nums', !online && 'text-muted-foreground')}>
-        {online ? voltText(live.voltage) : '–'}
+      <p
+        className={cn(
+          'text-4xl font-semibold tracking-tight tabular-nums',
+          !online && 'text-muted-foreground',
+          !live.online && 'text-destructive',
+        )}
+      >
+        {online ? voltText(live.voltage) : live.online ? '–' : 'Offline'}
       </p>
       {online && (
         <p className="mt-1 text-sm text-muted-foreground">

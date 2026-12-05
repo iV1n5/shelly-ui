@@ -32,6 +32,8 @@ function loadColor(watts: number, limitW: number): string {
 
 export function LivePanel({ live, config }: Props) {
   const online = live?.online ?? false
+  // A reply that says the device is offline, as opposed to no reply yet.
+  const offline = live !== null && !live.online
   const total = formatWatts(online && live ? live.total_power_w : null)
   const color = online && live ? loadColor(live.total_power_w, live.supply_limit_w) : undefined
 
@@ -43,11 +45,12 @@ export function LivePanel({ live, config }: Props) {
             className={cn(
               'text-6xl font-semibold tracking-tight tabular-nums transition-colors duration-700 sm:text-7xl',
               !online && 'text-muted-foreground',
+              offline && 'text-destructive',
             )}
             style={{ color }}
             aria-live="polite"
           >
-            {online ? `${total.value} ${total.unit}` : NO_READING}
+            {online ? `${total.value} ${total.unit}` : offline ? 'Offline' : NO_READING}
           </CardTitle>
         </CardHeader>
         <CardContent>{config && live && online && <CapacityBar live={live} config={config} />}</CardContent>

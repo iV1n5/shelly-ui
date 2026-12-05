@@ -4,7 +4,7 @@ import { ChartContainer, ChartTooltip } from '@/components/ui/chart'
 import { useTouchTooltip } from '@/hooks/useTouchTooltip'
 import type { AppConfig, EnergyResponse } from '@/lib/api'
 import { channelChartConfig, channelColor } from '@/lib/channels'
-import { dayLabel, kwhText } from '@/lib/format'
+import { kwhText, periodLabel, periodTitle } from '@/lib/format'
 
 import { axisProps, TooltipBox } from './ChartTooltip'
 import { EmptyState } from './Section'
@@ -22,21 +22,21 @@ export function EnergyChart({ data, config }: { data: EnergyResponse | null; con
   }))
   const totals = channels.map((c) => data.rows.reduce((sum, row) => sum + (row.kwh[String(c.id)] ?? 0), 0))
   const grandTotal = totals.reduce((a, b) => a + b, 0)
-  const average = grandTotal / data.rows.length
+  // Hours hold far less energy than days or months: one more decimal for both.
+  const digits = data.period === 'hour' ? 1 : 0
 
   return (
     <div className="flex flex-col gap-4">
       <dl className="flex flex-wrap gap-x-8 gap-y-2 px-4 sm:px-0">
-        <Figure label="Total" value={kwhText(grandTotal, 0)} />
+        <Figure label="Total" value={kwhText(grandTotal, digits)} />
         {channels.map((c, i) => (
-          <Figure key={c.id} label={c.name} value={kwhText(totals[i], 0)} color={channelColor(c.id, config)} />
+          <Figure key={c.id} label={c.name} value={kwhText(totals[i], digits)} color={channelColor(c.id, config)} />
         ))}
-        <Figure label={data.period === 'day' ? 'Daily average' : 'Monthly average'} value={kwhText(average)} />
       </dl>
       <ChartContainer config={chartConfig} className="aspect-auto h-64 w-full" {...touch.containerProps}>
         <BarChart data={rows} margin={{ top: 8, right: 4, left: 0, bottom: 0 }} barCategoryGap="28%">
           <CartesianGrid vertical={false} strokeDasharray="3 4" />
-          <XAxis dataKey="period" tickFormatter={dayLabel} minTickGap={16} {...axisProps} />
+          <XAxis dataKey="period" tickFormatter={periodLabel} minTickGap={16} {...axisProps} />
           <YAxis width={40} tickFormatter={(v: number) => v.toLocaleString('en-GB')} {...axisProps} />
           <ChartTooltip
             active={touch.active}
@@ -47,14 +47,14 @@ export function EnergyChart({ data, config }: { data: EnergyResponse | null; con
               const total = channels.reduce((sum, c) => sum + (row[`ch${c.id}`] ?? 0), 0)
               return (
                 <TooltipBox
-                  title={dayLabel(String(label))}
+                  title={periodTitle(String(label))}
                   rows={[
                     ...channels.map((c) => ({
                       label: c.name,
-                      value: kwhText(row[`ch${c.id}`] ?? 0),
+                      value: kwhText(row[`ch${c.id}`] ?? 0, digits + 1),
                       color: `var(--color-ch${c.id})`,
                     })),
-                    { label: 'Total', value: kwhText(total), strong: true },
+                    { label: 'Total', value: kwhText(total, digits + 1), strong: true },
                   ]}
                 />
               )

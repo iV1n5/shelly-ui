@@ -1,7 +1,7 @@
 # Shelly UI
 
 A self-hosted dashboard for the **Shelly Pro EM-50** energy meter: live power,
-power history, daily and monthly energy, minimum power over the last 7 days and
+power history, hourly, daily and monthly energy, minimum power over the last 7 days and
 car charging sessions. It works in a desktop browser and, added to the home screen, as an iPhone
 app.
 

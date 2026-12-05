@@ -1,5 +1,3 @@
-import { useMemo } from 'react'
-
 import { ChargingSessions } from '@/components/ChargingSessions'
 import { EnergyChart } from '@/components/EnergyChart'
 import { LivePanel } from '@/components/LivePanel'
@@ -22,22 +20,24 @@ const POWER_RANGES = {
 type PowerRange = keyof typeof POWER_RANGES
 
 const ENERGY_RANGES = {
-  '7d': { label: '7 days', period: 'day', days: 7 },
-  '30d': { label: '30 days', period: 'day', days: 30 },
-  '90d': { label: '90 days', period: 'day', days: 90 },
-  '12m': { label: '12 months', period: 'month', days: 0 },
+  '1d': { label: '1 d', period: 'hour', days: 1 },
+  '7d': { label: '7 d', period: 'day', days: 7 },
+  '30d': { label: '30 d', period: 'day', days: 30 },
+  '90d': { label: '90 d', period: 'day', days: 90 },
+  '12m': { label: '1 y', period: 'month', days: 0 },
 } as const
 type EnergyRange = keyof typeof ENERGY_RANGES
 
-function energyWindow(range: EnergyRange): { period: 'day' | 'month'; from: string; to: string } {
+function fetchEnergy(range: EnergyRange) {
   const today = new Date()
   const spec = ENERGY_RANGES[range]
+  if (spec.period === 'hour') return api.energyHours(spec.days * 24)
   if (spec.period === 'month') {
-    return { period: 'month', from: isoDay(new Date(today.getFullYear(), today.getMonth() - 11, 1)), to: isoDay(today) }
+    return api.energy('month', isoDay(new Date(today.getFullYear(), today.getMonth() - 11, 1)), isoDay(today))
   }
   const from = new Date(today)
   from.setDate(today.getDate() - spec.days + 1)
-  return { period: 'day', from: isoDay(from), to: isoDay(today) }
+  return api.energy('day', isoDay(from), isoDay(today))
 }
 
 export default function App() {
@@ -58,8 +58,8 @@ export default function App() {
     [powerRange],
   )
 
-  const window = useMemo(() => energyWindow(energyRange), [energyRange])
-  const energy = usePolling(() => api.energy(window.period, window.from, window.to), 600_000, [energyRange])
+  const hourlyEnergy = ENERGY_RANGES[energyRange].period === 'hour'
+  const energy = usePolling(() => fetchEnergy(energyRange), hourlyEnergy ? 60_000 : 600_000, [energyRange])
   const sessions = usePolling(() => api.sessions(90), 600_000)
   const minimum = usePolling(() => api.minimum(7), 600_000)
 

@@ -147,3 +147,28 @@ def test_backoff_resets_after_success(tmp_path):
     collector.poll_once()
     assert collector.device_online is True
     assert collector.backoff_s == 60.0
+
+
+def test_hourly_energy_fills_the_unsynced_tail_from_the_counter(tmp_path):
+    from zoneinfo import ZoneInfo
+
+    tz = ZoneInfo("Europe/Rome")
+    conn = db.connect(str(tmp_path / "test.db"))
+    start = analytics.local_hour_start(NOW, tz) - 2 * 3600
+    end = start + 3 * 3600
+    # Minute history: 1 Wh per minute for the first hour and a half.
+    db.insert_minutes(conn, [
+        {"channel": 0, "ts": ts, "local_day": db.local_day(ts, tz), "energy_wh": 1.0}
+        for ts in range(start, start + 5400, 60)
+    ])
+    # Live samples after that: the counter grows by 1 Wh every 5 s, with one reset.
+    counter, samples = 1000.0, []
+    for ts in range(start + 5400, end, 5):
+        counter = 0.0 if ts == start + 9000 else counter + 1
+        samples.append({"channel": 0, "ts": ts, "total_act_energy": counter})
+    db.insert_samples(conn, samples)
+
+    rows = analytics.energy_by_hour(conn, [0, 1], start, end, tz)
+    assert [r["period"] for r in rows] == [analytics.hour_label(h, tz) for h in range(start, end, 3600)]
+    assert [r["kwh"].get("0") for r in rows] == [0.06, 0.389, 0.719]
+    assert all("1" not in r["kwh"] for r in rows)

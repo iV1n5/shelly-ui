@@ -44,6 +44,18 @@ export function agoText(seconds: number): string {
   return `${Math.round(seconds / 86400)} days ago`
 }
 
+/** Energy period, "YYYY-MM", "YYYY-MM-DD" or "YYYY-MM-DDTHH:00", as an axis label. */
+export const periodLabel = (period: string) => (period.includes('T') ? period.slice(11) : dayLabel(period))
+
+/** Energy period as a tooltip title: an hour also shows its day and its end. */
+export function periodTitle(period: string): string {
+  if (!period.includes('T')) return dayLabel(period)
+  const [year, month, day] = period.slice(0, 10).split('-').map(Number)
+  const hour = Number(period.slice(11, 13))
+  const date = new Date(year, month - 1, day).toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'short' })
+  return `${date}, ${period.slice(11)}–${String((hour + 1) % 24).padStart(2, '0')}:00`
+}
+
 export function dayLabel(period: string): string {
   if (period.length === 7) {
     const [year, month] = period.split('-').map(Number)

@@ -129,6 +129,56 @@ def energy_by_period(
     return [{"period": key, "kwh": values} for key, values in by_period.items()]
 
 
+def local_hour_start(ts: int, tz: ZoneInfo) -> int:
+    return ts - (ts + _utc_offset_s(ts, tz)) % 3600
+
+
+def hour_label(ts: int, tz: ZoneInfo) -> str:
+    return datetime.fromtimestamp(ts, tz).strftime("%Y-%m-%dT%H:00")
+
+
+def energy_by_hour(
+    conn: sqlite3.Connection, channels: list[int], start: int, end: int, tz: ZoneInfo
+) -> list[dict]:
+    """kWh per local hour ("YYYY-MM-DDTHH:00") in [start, end), split by channel.
+
+    `start` and `end` must fall on hour boundaries. Every hour gets a row, empty if
+    there is no data. The minute history lags up to an hour behind (it is downloaded
+    hourly), so the time after a channel's last minute record comes from the device's
+    cumulative counter in the live samples.
+    """
+    wh: dict[int, dict[str, float]] = {hour: {} for hour in range(start, end, 3600)}
+
+    def add(ts: int, channel: int, value: float) -> None:
+        hour = wh[local_hour_start(ts, tz)]
+        hour[str(channel)] = hour.get(str(channel), 0.0) + value
+
+    for channel in channels:
+        covered_until = start
+        for row in conn.execute(
+            "SELECT ts, energy_wh FROM minutes WHERE channel = ? AND ts >= ? AND ts < ? "
+            "AND energy_wh IS NOT NULL ORDER BY ts",
+            (channel, start, end),
+        ):
+            add(row["ts"], channel, row["energy_wh"])
+            covered_until = row["ts"] + 60
+        previous = None
+        for row in conn.execute(
+            "SELECT ts, total_act_energy FROM samples WHERE channel = ? AND ts >= ? AND ts < ? "
+            "AND total_act_energy IS NOT NULL ORDER BY ts",
+            (channel, covered_until, end),
+        ):
+            counter = row["total_act_energy"]
+            if previous is not None and counter >= previous:  # a drop is a counter reset
+                add(row["ts"], channel, counter - previous)
+            previous = counter
+
+    return [
+        {"period": hour_label(hour, tz), "kwh": {ch: round(value / 1000, 3) for ch, value in values.items()}}
+        for hour, values in wh.items()
+    ]
+
+
 def energy_today_wh(conn: sqlite3.Connection, channel: int, now: int, tz: ZoneInfo) -> float:
     """Energy since local midnight.
 

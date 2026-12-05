@@ -120,11 +120,17 @@ def voltage(
 
 @app.get("/api/energy")
 def energy(
-    period: Literal["day", "month"] = "day",
+    period: Literal["hour", "day", "month"] = "day",
     first_day: str | None = Query(None, alias="from", pattern=r"^\d{4}-\d{2}-\d{2}$"),
     last_day: str | None = Query(None, alias="to", pattern=r"^\d{4}-\d{2}-\d{2}$"),
+    hours: int = Query(24, ge=1, le=31 * 24, description="period=hour: the last N hours, the current one included"),
     conn: sqlite3.Connection = Depends(get_conn),
 ) -> dict:
+    if period == "hour":
+        end = analytics.local_hour_start(int(time.time()), settings.tz) + 3600
+        start = end - hours * 3600
+        rows = analytics.energy_by_hour(conn, list(settings.channels), start, end, settings.tz)
+        return {"period": period, "from": rows[0]["period"], "to": rows[-1]["period"], "rows": rows}
     today = datetime.now(settings.tz).date()
     last_day = last_day or today.isoformat()
     default_days = 30 if period == "day" else 365

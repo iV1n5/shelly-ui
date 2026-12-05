@@ -46,8 +46,9 @@ Browser ◀── web: nginx + React ──/api──▶ api (FastAPI) ◀──
 - The device has two 2022 "factory test" record blocks: ignored via
   `Settings.min_valid_ts`.
 - `analytics.py`: resolution choice (5 s samples up to 6 h, then minute buckets,
-  ~1500 points max), daily/monthly kWh from `minutes.energy_wh`, today's kWh
-  from the cumulative counter, charging sessions (> 300 W, gaps ≤ 15 min),
+  ~1500 points max), hourly/daily/monthly kWh from `minutes.energy_wh` (the
+  last hours not yet synced come from the cumulative counter in `samples`),
+  today's kWh from the cumulative counter, charging sessions (> 300 W, gaps ≤ 15 min),
   minimum power (lowest total of the per-minute `min_act_power` over 7 days,
   plus daily minima): the always-on floor of the house.
 - `api.py`: `/api/config`, `/api/live`, `/api/power`, `/api/energy`,

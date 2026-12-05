@@ -36,6 +36,10 @@ def test_endpoints(tmp_path, monkeypatch):
 
     energy = http.get("/api/energy", params={"period": "day"}).json()
     assert energy["rows"] and "0" in energy["rows"][-1]["kwh"]
+    hourly = http.get("/api/energy", params={"period": "hour"}).json()
+    assert len(hourly["rows"]) == 24
+    assert hourly["to"] == api.analytics.hour_label(now, api.settings.tz)
+    assert sum(r["kwh"].get("0", 0) for r in hourly["rows"]) > 0
 
     assert http.get("/api/voltage").status_code == 200
     assert "sessions" in http.get("/api/sessions").json()

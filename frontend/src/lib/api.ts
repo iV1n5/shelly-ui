@@ -42,7 +42,7 @@ export type PowerResponse = {
 }
 
 export type EnergyResponse = {
-  period: 'day' | 'month'
+  period: 'hour' | 'day' | 'month'
   from: string
   to: string
   rows: { period: string; kwh: Record<string, number> }[]
@@ -78,6 +78,7 @@ export const api = {
   live: () => getJson<LiveResponse>('/live'),
   power: (from: number, to: number) => getJson<PowerResponse>('/power', { from, to }),
   energy: (period: 'day' | 'month', from: string, to: string) => getJson<EnergyResponse>('/energy', { period, from, to }),
+  energyHours: (hours: number) => getJson<EnergyResponse>('/energy', { period: 'hour', hours }),
   sessions: (days: number) => getJson<SessionsResponse>('/sessions', { days }),
   minimum: (days: number) => getJson<MinimumResponse>('/minimum', { days, history_days: 30 }),
 }

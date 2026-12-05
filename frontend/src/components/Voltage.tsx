@@ -88,15 +88,18 @@ export function VoltageChart({ data, config }: { data: VoltageResponse | null; c
               const row = payload[0].payload as Row
               const readings = bucketed
                 ? [
+                    { label: 'Max', value: voltText(row.range[1]) },
                     { label: 'Average', value: voltText(row.avg) },
                     { label: 'Min', value: voltText(row.range[0]) },
-                    { label: 'Max', value: voltText(row.range[1]) },
                   ]
                 : [{ label: 'Voltage', value: voltText(row.avg) }]
               return (
                 <TooltipBox
                   title={dateTimeText(Number(label))}
-                  rows={[...readings, { label: 'Limit', value: wattsText(config.supply_limit_a * row.avg), strong: true }]}
+                  rows={[
+                    ...readings,
+                    { label: 'Limit', value: wattsText(config.supply_limit_a * row.avg), strong: true, separated: true },
+                  ]}
                 />
               )
             }}

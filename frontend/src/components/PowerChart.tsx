@@ -80,7 +80,7 @@ export function PowerChart({ data, config, limitW }: Props) {
                     color: `var(--color-ch${c.id})`,
                   })),
                   { label: 'Total', value: wattsText(total(row)), strong: true },
-                  ...(row.limit == null ? [] : [{ label: 'Limit', value: wattsText(row.limit) }]),
+                  ...(row.limit == null ? [] : [{ label: 'Limit', value: wattsText(row.limit), separated: true }]),
                 ]}
               />
             )

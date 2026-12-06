@@ -44,9 +44,9 @@ docker compose up -d --build
 docker compose logs -f collector              # should log "Shelly reachable"
 ```
 
-The dashboard is then at `http://<host>:8090`, plain http, with no reverse
-proxy needed: the `web` container serves the UI and proxies `/api` itself.
-Change the port with `WEB_PORT` in `.env`.
+The dashboard is then at `http://<host>:8090`, plain http (see [HTTPS](#https)
+to change that), with no reverse proxy needed: the `web` container serves the
+UI and proxies `/api` itself. Change the port with `WEB_PORT` in `.env`.
 
 There is no login: keep it reachable only from your LAN or VPN.
 
@@ -59,6 +59,35 @@ Update after a change:
 It pulls the latest code, rebuilds and restarts every container, then checks
 each API endpoint through the web container and says if something failed. It
 also points out settings in `.env` that the code no longer reads.
+
+### HTTPS
+
+With a certificate from a CA your devices trust (your own CA, for a LAN), the
+dashboard can be served over https on the same port. nginx never requests a
+certificate itself.
+
+1. Put two PEM files in `certs/` (or in the directory named by `WEB_CERTS`,
+   which can be shared with other apps using the same certificate). `certs/`
+   is in `.gitignore`.
+   - `cert.pem`: the certificate, followed by its intermediate CA
+     certificates, if any.
+   - `key.pem`: its private key, unencrypted (`chmod 600 certs/key.pem`).
+2. Set `WEB_SCHEME=https` in `.env`, then run `./update.sh`.
+3. Open `https://<name>:8090`, with a name the certificate covers: a
+   certificate does not cover an IP address unless it lists it. Plain http
+   requests on the port are redirected to https.
+
+The certificate must meet Apple's rules, also for a private CA, or Safari
+rejects it: the name in the Subject Alternative Name, Extended Key Usage with
+server authentication, an RSA key of at least 2048 bits or an ECDSA key, a
+SHA-2 signature, and a validity of at most 825 days (398 days only applies to
+publicly trusted CAs). On an iPhone, the root CA also needs full trust in
+Settings → General → About → Certificate Trust Settings.
+
+The https address is a different site for the browser: add the iPhone app to
+the home screen again from it, and remove the old one.
+
+On renewal, replace the two files and run `docker compose restart web`.
 
 ## iPhone
 
@@ -107,6 +136,8 @@ with `cd frontend && npx shadcn@latest add <name>`.
 | `HISTORY_SYNC_INTERVAL_S` | `3600`               | how often to download minute history    |
 | `SAMPLE_RETENTION_DAYS`   | `30`                 | how long to keep 5 s samples            |
 | `WEB_PORT`                | `8090`               | port of the dashboard on the host       |
+| `WEB_SCHEME`              | `http`               | `https` to serve it over https          |
+| `WEB_CERTS`               | `./certs`            | directory with `cert.pem` and `key.pem` |
 
 ## Layout
 
@@ -119,6 +150,8 @@ frontend/
   src/components/   live panel, charts, tables (ui/ = shadcn)
   src/lib/          API client and formatting
   public/           icons and manifest for the iPhone
+  nginx/            web server: the site, over http or https
+certs/              certificate and key for https (not in git)
 docker-compose.yml
 CLAUDE.md           context for Claude Code
 ```

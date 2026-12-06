@@ -36,13 +36,15 @@ address=$(docker compose port web 80 | head -n 1)
 address=${address/0.0.0.0/127.0.0.1}
 address=${address/\[::\]/127.0.0.1}
 api="http://$address/api"
+# With WEB_SCHEME=https the http request is redirected to https (-L), and the
+# certificate names the server, not 127.0.0.1 (-k).
 for _ in $(seq 30); do
-  curl -fsS -o /dev/null "$api/health" 2>/dev/null && break
+  curl -fsSLk -o /dev/null "$api/health" 2>/dev/null && break
   sleep 1
 done
 failed=0
 for endpoint in health config live power voltage 'energy?period=hour' 'energy?period=day' minimum sessions; do
-  if curl -fsS -o /dev/null "$api/$endpoint"; then
+  if curl -fsSLk -o /dev/null "$api/$endpoint"; then
     echo "  ok    /api/$endpoint"
   else
     echo "  FAIL  /api/$endpoint"

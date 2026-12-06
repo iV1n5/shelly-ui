@@ -120,8 +120,14 @@ check of every API endpoint through nginx. Keep its endpoint list in step with
 the API. The `web` container (nginx) serves the build and proxies `/api` to the
 `api` container, re-resolving it through Docker's DNS because a rebuilt `api`
 gets a new address; it is published directly on host port 8090 (`WEB_PORT`),
-plain http, no reverse proxy on the host. Same model as the owner's qbit-ui
-project (port 8457). See README.md.
+no reverse proxy on the host. Plain http by default; with `WEB_SCHEME=https`,
+https on the same port with a certificate of the owner's own CA, mounted from
+`certs/` (`WEB_CERTS`, never in git or in an image). In `frontend/nginx/`,
+`scheme.sh` (run by the nginx image's entrypoint) puts `http.conf` or
+`https.conf` in place at start; both include `app.conf`, the site itself. On
+the https port a plain http request is redirected to https (nginx's 497), and
+`update.sh` follows that redirect. Same model as the owner's qbit-ui project
+(port 8457). See README.md.
 
 ## Open points
 

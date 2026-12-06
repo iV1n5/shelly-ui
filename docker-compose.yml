@@ -20,7 +20,13 @@ services:
     build: ./frontend
     depends_on:
       - api
-    # Published straight on the host (plain http): no reverse proxy needed.
+    # Published straight on the host: no reverse proxy needed.
     ports:
       - "${WEB_PORT:-8090}:80"
+    environment:
+      # http, or https with the certificate in /certs (see README).
+      WEB_SCHEME: ${WEB_SCHEME:-http}
+    volumes:
+      # cert.pem and key.pem, read only in https mode. Kept out of git.
+      - ${WEB_CERTS:-./certs}:/certs:ro
     restart: unless-stopped

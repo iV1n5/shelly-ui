@@ -68,6 +68,14 @@ export function dayLabel(period: string): string {
   return new Date(year, month - 1, day).toLocaleDateString(locale, { day: 'numeric', month: 'short' })
 }
 
+/** Whether a "YYYY-MM-DD" energy period falls on a Saturday or Sunday. */
+export function isWeekend(period: string): boolean {
+  if (period.length !== 10) return false
+  const [year, month, day] = period.split('-').map(Number)
+  const weekday = new Date(year, month - 1, day).getDay()
+  return weekday === 0 || weekday === 6
+}
+
 export function isoDay(date: Date): string {
   const y = date.getFullYear()
   const m = String(date.getMonth() + 1).padStart(2, '0')

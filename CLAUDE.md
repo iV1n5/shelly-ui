@@ -97,8 +97,9 @@ neutral theme, Geist font), Recharts through shadcn's `ChartContainer`.
 - On touch screens `useTouchTooltip` decides when chart tooltips show: a tap
   or a sideways drag opens them, scrolling or a touch outside closes them
   (Recharts alone opens them on any touchmove and never closes them).
-- Data fetching: `usePolling` (no external state library); chosen ranges are
-  remembered in `localStorage` via `useStoredState`.
+- Data fetching: `usePolling` (no external state library), paused while the
+  page is hidden and refreshed on return when a load fell due meanwhile; chosen
+  ranges are remembered in `localStorage` via `useStoredState`.
 - iPhone home-screen app: `public/manifest.webmanifest`,
   `apple-touch-icon.png`, safe-area padding in `App.tsx`.
 

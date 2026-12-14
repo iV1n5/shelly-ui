@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { Text, type XAxisTickContentProps } from 'recharts'
 
 /** `separated` puts a blank line above the row, for a value of another kind. */
 type Row = { label: string; value: string; color?: string; strong?: boolean; separated?: boolean }
@@ -29,3 +30,12 @@ export const axisProps = {
   axisLine: false,
   tick: { fontSize: 12 },
 } as const
+
+/** X-axis labels as the axis formats them, in red where `isWeekend` says a label names a Saturday or Sunday. */
+export function weekendTick<T>(isWeekend: (value: T) => boolean) {
+  return ({ payload, tickFormatter, index, ...props }: XAxisTickContentProps) => (
+    <Text {...props} {...axisProps.tick} style={isWeekend(payload.value) ? { fill: 'var(--destructive)' } : undefined}>
+      {tickFormatter ? tickFormatter(payload.value, index) : payload.value}
+    </Text>
+  )
+}

@@ -22,9 +22,12 @@ export const kwhText = (kwh: number | null | undefined, digits = 1) =>
 export const numberText = (value: number | null | undefined, digits = 0) =>
   value == null ? '–' : value.toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits })
 
+/** Whether `timeText` shows days for this span, rather than times of day. */
+const showsDays = (spanSeconds: number) => spanSeconds > 2 * 86400
+
 export function timeText(ts: number, spanSeconds: number): string {
   const date = new Date(ts * 1000)
-  if (spanSeconds <= 2 * 86400) return date.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
+  if (!showsDays(spanSeconds)) return date.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
   return date.toLocaleDateString(locale, { day: 'numeric', month: 'short' })
 }
 
@@ -68,13 +71,17 @@ export function dayLabel(period: string): string {
   return new Date(year, month - 1, day).toLocaleDateString(locale, { day: 'numeric', month: 'short' })
 }
 
+const onWeekend = (date: Date) => date.getDay() === 0 || date.getDay() === 6
+
 /** Whether a "YYYY-MM-DD" energy period falls on a Saturday or Sunday. */
-export function isWeekend(period: string): boolean {
+export function isWeekendPeriod(period: string): boolean {
   if (period.length !== 10) return false
   const [year, month, day] = period.split('-').map(Number)
-  const weekday = new Date(year, month - 1, day).getDay()
-  return weekday === 0 || weekday === 6
+  return onWeekend(new Date(year, month - 1, day))
 }
+
+/** Whether the label `timeText` gives this time names a Saturday or Sunday. */
+export const isWeekendTime = (ts: number, spanSeconds: number) => showsDays(spanSeconds) && onWeekend(new Date(ts * 1000))
 
 export function isoDay(date: Date): string {
   const y = date.getFullYear()

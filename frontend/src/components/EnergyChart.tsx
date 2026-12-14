@@ -1,12 +1,12 @@
-import { Bar, BarChart, CartesianGrid, Text, XAxis, YAxis, type XAxisTickContentProps } from 'recharts'
+import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts'
 
 import { ChartContainer, ChartTooltip } from '@/components/ui/chart'
 import { useTouchTooltip } from '@/hooks/useTouchTooltip'
 import type { AppConfig, EnergyResponse } from '@/lib/api'
 import { channelChartConfig, channelColor } from '@/lib/channels'
-import { isWeekend, kwhText, periodLabel, periodTitle } from '@/lib/format'
+import { isWeekendPeriod, kwhText, periodLabel, periodTitle } from '@/lib/format'
 
-import { axisProps, TooltipBox } from './ChartTooltip'
+import { axisProps, TooltipBox, weekendTick } from './ChartTooltip'
 import { EmptyState, Figure } from './Section'
 
 export function EnergyChart({ data, config }: { data: EnergyResponse | null; config: AppConfig | null }) {
@@ -36,7 +36,7 @@ export function EnergyChart({ data, config }: { data: EnergyResponse | null; con
       <ChartContainer config={chartConfig} className="aspect-auto h-64 w-full" {...touch.containerProps}>
         <BarChart data={rows} margin={{ top: 8, right: 4, left: 0, bottom: 0 }} barCategoryGap="28%">
           <CartesianGrid vertical={false} strokeDasharray="3 4" />
-          <XAxis dataKey="period" tickFormatter={periodLabel} minTickGap={16} {...axisProps} tick={DayTick} />
+          <XAxis dataKey="period" tickFormatter={periodLabel} minTickGap={16} {...axisProps} tick={weekendTick(isWeekendPeriod)} />
           <YAxis width={40} tickFormatter={(v: number) => v.toLocaleString('en-GB')} {...axisProps} />
           <ChartTooltip
             active={touch.active}
@@ -73,15 +73,5 @@ export function EnergyChart({ data, config }: { data: EnergyResponse | null; con
         </BarChart>
       </ChartContainer>
     </div>
-  )
-}
-
-/** Axis label of a period, in red on Saturdays and Sundays. */
-function DayTick(props: XAxisTickContentProps) {
-  const period = String(props.payload.value)
-  return (
-    <Text {...props} {...axisProps.tick} style={isWeekend(period) ? { fill: 'var(--destructive)' } : undefined}>
-      {periodLabel(period)}
-    </Text>
   )
 }

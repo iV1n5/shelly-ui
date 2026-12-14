@@ -3,10 +3,10 @@ import { Area, CartesianGrid, ComposedChart, Line, ReferenceLine, XAxis, YAxis }
 import { ChartContainer, ChartTooltip, type ChartConfig } from '@/components/ui/chart'
 import { useTouchTooltip } from '@/hooks/useTouchTooltip'
 import type { AppConfig, LiveResponse, VoltageResponse } from '@/lib/api'
-import { dateTimeText, numberText, timeText, voltText, wattsText } from '@/lib/format'
+import { dateTimeText, isWeekendTime, numberText, timeText, voltText, wattsText } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
-import { axisProps, TooltipBox } from './ChartTooltip'
+import { axisProps, TooltipBox, weekendTick } from './ChartTooltip'
 import { EmptyState } from './Section'
 
 const chartConfig = { voltage: { label: 'Voltage', color: 'var(--foreground)' } } satisfies ChartConfig
@@ -110,6 +110,7 @@ function History({
           tickFormatter={(ts: number) => timeText(ts, span)}
           minTickGap={48}
           {...axisProps}
+          tick={weekendTick((ts: number) => isWeekendTime(ts, span))}
         />
         <YAxis
           width={52}

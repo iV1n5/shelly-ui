@@ -4,9 +4,9 @@ import { ChartContainer, ChartTooltip } from '@/components/ui/chart'
 import { useTouchTooltip } from '@/hooks/useTouchTooltip'
 import type { AppConfig, PowerResponse } from '@/lib/api'
 import { channelChartConfig } from '@/lib/channels'
-import { dateTimeText, timeText, wattsText } from '@/lib/format'
+import { dateTimeText, isWeekendTime, timeText, wattsText } from '@/lib/format'
 
-import { axisProps, TooltipBox } from './ChartTooltip'
+import { axisProps, TooltipBox, weekendTick } from './ChartTooltip'
 import { EmptyState } from './Section'
 
 type Row = { ts: number; [key: string]: number | null }
@@ -55,6 +55,7 @@ export function PowerChart({ data, config, limitW }: Props) {
           tickFormatter={(ts: number) => timeText(ts, span)}
           minTickGap={48}
           {...axisProps}
+          tick={weekendTick((ts: number) => isWeekendTime(ts, span))}
         />
         <YAxis
           width={64}

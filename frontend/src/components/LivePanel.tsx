@@ -1,7 +1,7 @@
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import type { AppConfig, LiveResponse } from '@/lib/api'
 import { channelColor } from '@/lib/channels'
-import { formatWatts, kwhText, wattsText } from '@/lib/format'
+import { formatWatts, kwhText, numberText, wattsText } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 type Props = { live: LiveResponse | null; config: AppConfig | null }
@@ -13,6 +13,9 @@ const NO_READING = '–'
 // At 25 A and 230 V (5.75 kW): green up to 3.0 kW, the car's amber at 4.4 kW, red at the limit.
 const GREEN_UNTIL_SHARE = 3.0 / 5.75
 const WARNING_SHARE = 4.4 / 5.75
+
+/** Breaker ratings of the house circuits, marked on the capacity bar next to the supply limit. */
+const CIRCUIT_RATINGS_A = [10, 15]
 
 /**
  * Colour of the total reading: green up to GREEN_UNTIL_SHARE of the supply
@@ -78,7 +81,7 @@ export function LivePanel({ live, config }: Props) {
   )
 }
 
-/** Live load as a stacked bar against the supply limit of the meter. */
+/** Live load as a stacked bar against the circuit ratings and the supply limit of the meter. */
 function CapacityBar({ live, config }: { live: LiveResponse; config: AppConfig }) {
   const limit = live.supply_limit_w
   const scaleMax = Math.max(limit * 1.12, live.total_power_w * 1.05)
@@ -86,12 +89,16 @@ function CapacityBar({ live, config }: { live: LiveResponse; config: AppConfig }
   const percent = (watts: number) => `${Math.min(100, (watts / scaleMax) * 100)}%`
   const warning = share >= 0.9
 
-  let message = `${Math.round(share * 100)}% of available power`
-  if (warning) message = `Close to the meter limit: ${wattsText(Math.max(0, limit - live.total_power_w))} left`
-  if (share > 1) message = 'Over the meter limit: it may trip'
+  // All at the voltage measured now, like the limit itself.
+  const marks = [...CIRCUIT_RATINGS_A.filter((amps) => amps < config.supply_limit_a), config.supply_limit_a].map((amps) => ({
+    amps,
+    watts: (limit * amps) / config.supply_limit_a,
+    isLimit: amps === config.supply_limit_a,
+  }))
 
   return (
-    <div className="flex flex-col gap-2.5">
+    <div className="flex flex-col gap-2">
+      <MarkLabels marks={marks.map(({ amps, watts }) => ({ left: percent(watts), text: `${numberText(amps)} A` }))} />
       <div
         className="relative h-2 rounded-full bg-muted"
         role="meter"
@@ -116,16 +123,42 @@ function CapacityBar({ live, config }: { live: LiveResponse; config: AppConfig }
             ) : null
           })}
         </div>
-        <div
-          aria-hidden
-          className="absolute -top-1 -bottom-1 w-0.5 -translate-x-1/2 rounded-full bg-destructive"
-          style={{ left: percent(limit) }}
-        />
+        {marks.map(({ amps, watts, isLimit }) => (
+          <div
+            key={amps}
+            aria-hidden
+            className={cn(
+              'absolute -top-1 -bottom-1 w-0.5 -translate-x-1/2 rounded-full',
+              isLimit ? 'bg-destructive' : 'bg-muted-foreground',
+            )}
+            style={{ left: percent(watts) }}
+          />
+        ))}
       </div>
-      <div className="flex flex-wrap justify-between gap-2 text-sm">
-        <span className={warning ? 'font-medium text-destructive' : 'text-muted-foreground'}>{message}</span>
-        <span className="text-muted-foreground">limit {wattsText(limit)}</span>
+      <div className="relative">
+        <MarkLabels marks={marks.map(({ watts }) => ({ left: percent(watts), text: `${numberText(watts / 1000, 1)} kW` }))} />
+        <span className={cn('absolute top-0 left-0 text-xs', warning ? 'text-destructive' : 'text-muted-foreground')}>
+          {Math.round(share * 100)}%
+        </span>
       </div>
+      {warning && (
+        <div className="text-sm font-medium text-destructive">
+          {share > 1 ? 'Over the meter limit: it may trip' : `Close to the meter limit: ${wattsText(limit - live.total_power_w)} left`}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** A row of labels, each centred on its mark of the capacity bar. */
+function MarkLabels({ marks }: { marks: { left: string; text: string }[] }) {
+  return (
+    <div className="relative h-4 text-xs text-muted-foreground tabular-nums">
+      {marks.map(({ left, text }) => (
+        <span key={text} className="absolute top-0 -translate-x-1/2 whitespace-nowrap" style={{ left }}>
+          {text}
+        </span>
+      ))}
     </div>
   )
 }

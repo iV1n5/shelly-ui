@@ -90,7 +90,7 @@ neutral theme, Geist font), Recharts through shadcn's `ChartContainer`.
   `.dark` class toggle.
 - Page structure: `App.tsx` → `StatusLine` (connection badge), `LivePanel`
   (total + per-channel cards and the bar against the 25 A supply limit, also
-  marked at the 10 A and 15 A ratings of the house circuits),
+  marked at the 10 A and 16 A ratings of the house circuits),
   `SectionCard`s with a `ToggleGroup` for the range of `PowerChart` and
   `EnergyChart`, then `MinimumPower` and `ChargingSessions`, then one Voltage
   card (`VoltageChart`): the live voltage and the limit it allows on the left,

@@ -15,7 +15,7 @@ const GREEN_UNTIL_SHARE = 3.0 / 5.75
 const WARNING_SHARE = 4.4 / 5.75
 
 /** Breaker ratings of the house circuits, marked on the capacity bar next to the supply limit. */
-const CIRCUIT_RATINGS_A = [10, 15]
+const CIRCUIT_RATINGS_A = [10, 16]
 
 /**
  * Colour of the total reading: green up to GREEN_UNTIL_SHARE of the supply

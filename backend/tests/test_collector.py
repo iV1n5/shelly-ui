@@ -50,6 +50,26 @@ def test_daily_energy_matches_device_counter(tmp_path):
     assert abs(stored_wh - fake.counter_wh(0, NOW)) < 1
 
 
+def test_energy_by_day_and_month(tmp_path):
+    _, _, conn, settings = make(tmp_path)
+    days = {"2026-10-31": (100, None), "2026-11-01": (200, 50), "2026-11-30": (300, 60), "2026-10-30": (None, 7)}
+    db.insert_minutes(conn, [
+        {"channel": channel, "ts": NOW + i * 60, "local_day": day, "energy_wh": wh}
+        for i, (day, values) in enumerate(days.items()) for channel, wh in enumerate(values) if wh is not None
+    ])
+    by_day = analytics.energy_by_period(conn, [0, 1], "day", "2026-10-30", "2026-11-29")
+    assert by_day == [
+        {"period": "2026-10-30", "kwh": {"1": 0.007}},
+        {"period": "2026-10-31", "kwh": {"0": 0.1}},
+        {"period": "2026-11-01", "kwh": {"0": 0.2, "1": 0.05}},
+    ]
+    by_month = analytics.energy_by_period(conn, [0, 1], "month", "2026-10-30", "2026-11-30")
+    assert by_month == [
+        {"period": "2026-10", "kwh": {"0": 0.1, "1": 0.007}},
+        {"period": "2026-11", "kwh": {"0": 0.5, "1": 0.11}},
+    ]
+
+
 def test_implausible_record_is_rejected():
     assert record_to_minute_row({"ts": NOW, "period": 60, "total_act_energy": 62945.7}, 0, "x") is None
     assert record_to_minute_row({"ts": NOW, "period": 60, "total_act_energy": 2.5}, 0, "x") is not None

@@ -147,7 +147,7 @@ def energy(
     last_day = last_day or today.isoformat()
     default_days = 30 if period == "day" else 365
     first_day = first_day or (today - timedelta(days=default_days - 1)).isoformat()
-    rows = analytics.energy_by_period(conn, period, first_day, last_day)
+    rows = analytics.energy_by_period(conn, list(settings.channels), period, first_day, last_day)
     return {"period": period, "from": first_day, "to": last_day, "rows": rows}
 
 

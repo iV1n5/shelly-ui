@@ -115,23 +115,30 @@ def voltage_series(conn: sqlite3.Connection, channel: int, start: int, end: int,
 # ---------------------------------------------------------------- energy
 
 def energy_by_period(
-    conn: sqlite3.Connection, period: str, first_day: str, last_day: str
+    conn: sqlite3.Connection, channels: list[int], period: str, first_day: str, last_day: str
 ) -> list[dict]:
     """kWh per day ("YYYY-MM-DD") or per month ("YYYY-MM"), split by channel."""
-    key_expr = "local_day" if period == "day" else "substr(local_day, 1, 7)"
+    placeholders = ", ".join("?" for _ in channels)
+    # Naming the channels and summing by day, also for months, follows the
+    # (channel, local_day) index: no scan of the whole history, no sorting.
     rows = conn.execute(
         f"""
-        SELECT {key_expr} AS period_key, channel, SUM(energy_wh) AS wh
+        SELECT channel, local_day, SUM(energy_wh) AS wh
         FROM minutes
-        WHERE local_day >= ? AND local_day <= ?
-        GROUP BY period_key, channel ORDER BY period_key
+        WHERE channel IN ({placeholders}) AND local_day >= ? AND local_day <= ?
+        GROUP BY channel, local_day
         """,
-        (first_day, last_day),
+        (*channels, first_day, last_day),
     ).fetchall()
     by_period: dict[str, dict[str, float]] = {}
     for row in rows:
-        by_period.setdefault(row["period_key"], {})[str(row["channel"])] = round((row["wh"] or 0) / 1000, 3)
-    return [{"period": key, "kwh": values} for key, values in by_period.items()]
+        wh = by_period.setdefault(row["local_day"] if period == "day" else row["local_day"][:7], {})
+        channel = str(row["channel"])
+        wh[channel] = wh.get(channel, 0.0) + (row["wh"] or 0)
+    return [
+        {"period": key, "kwh": {channel: round(value / 1000, 3) for channel, value in by_period[key].items()}}
+        for key in sorted(by_period)
+    ]
 
 
 def local_hour_start(ts: int, tz: ZoneInfo) -> int:

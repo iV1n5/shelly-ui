@@ -179,4 +179,6 @@ def minimum(
     conn: sqlite3.Connection = Depends(get_conn),
 ) -> dict:
     """Lowest total power seen in the last `days` (the always-on floor)."""
-    return analytics.minimum_power(conn, list(settings.channels), int(time.time()), days, history_days)
+    return analytics.minimum_power(
+        conn, list(settings.channels), int(time.time()), settings.tz, days, history_days
+    )

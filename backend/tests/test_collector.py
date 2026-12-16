@@ -93,7 +93,7 @@ def test_power_series_resolution(tmp_path):
 def test_minimum_power_is_the_lowest_total(tmp_path):
     fake, client, conn, settings = make(tmp_path, days=8)
     sync_history(client, conn, settings, NOW)
-    result = analytics.minimum_power(conn, [0, 1], NOW, days=7)
+    result = analytics.minimum_power(conn, [0, 1], NOW, settings.tz, days=7)
     rows = conn.execute(
         "SELECT ts, SUM(min_act_power) AS w FROM minutes WHERE ts >= ? GROUP BY ts HAVING COUNT(*) = 2",
         (NOW - 7 * 86400,),
@@ -101,6 +101,20 @@ def test_minimum_power_is_the_lowest_total(tmp_path):
     assert result["watts"] == round(min(r["w"] for r in rows), 1)
     assert result["ts"] is not None
     assert len(result["daily"]) >= 7
+
+
+def test_daily_minimum_covers_whole_days(tmp_path):
+    _, client, conn, settings = make(tmp_path, days=8)
+    sync_history(client, conn, settings, NOW)
+    first = analytics.minimum_power(conn, [0, 1], NOW, settings.tz, history_days=3)["daily"][0]
+    assert first["day"] == db.local_day(NOW - 3 * 86400, settings.tz)
+    # The whole day counts, also the hours before NOW's time of day.
+    lowest = conn.execute(
+        "SELECT MIN(w) FROM (SELECT SUM(min_act_power) AS w FROM minutes WHERE local_day = ? "
+        "GROUP BY ts HAVING COUNT(*) = 2)",
+        (first["day"],),
+    ).fetchone()[0]
+    assert first["watts"] == round(lowest, 1)
 
 
 def _counting_transport(status_code, headers=None):

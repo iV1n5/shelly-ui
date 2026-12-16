@@ -271,14 +271,17 @@ def charging_sessions(
 # ---------------------------------------------------------------- minimum power
 
 def minimum_power(
-    conn: sqlite3.Connection, channels: list[int], now: int, days: int = 7, history_days: int = 30
+    conn: sqlite3.Connection, channels: list[int], now: int, tz: ZoneInfo, days: int = 7, history_days: int = 30
 ) -> dict:
     """The floor of the house's consumption: the lowest total power seen.
 
     Uses each record's min_act_power (the device's own minimum within that
     minute), summed over all channels for the same minute. Returns the lowest
-    value in the last `days`, plus the daily minimum for the last `history_days`.
+    value in the last `days`, plus the daily minimum for the last `history_days`,
+    from local midnight: part of a day, say its evening, would miss the night's low.
     """
+    oldest = datetime.fromtimestamp(now, tz) - timedelta(days=history_days)
+    daily_start = int(oldest.replace(hour=0, minute=0, second=0, microsecond=0).timestamp())
     placeholders = ", ".join("?" for _ in channels)
     per_minute = f"""
         SELECT ts, local_day, SUM(COALESCE(min_act_power, energy_wh * {WH_PER_MINUTE_TO_W})) AS watts
@@ -293,7 +296,7 @@ def minimum_power(
     ).fetchone()
     daily = conn.execute(
         f"SELECT local_day, MIN(watts) AS watts FROM ({per_minute}) GROUP BY local_day ORDER BY local_day",
-        (now - history_days * 86400, *channels, len(channels)),
+        (daily_start, *channels, len(channels)),
     ).fetchall()
 
     watts = max(0.0, lowest["watts"]) if lowest else None

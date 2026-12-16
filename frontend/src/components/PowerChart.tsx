@@ -17,13 +17,17 @@ const HEIGHT = 'h-64 sm:h-80'
 // that it would only squash the curves.
 const NEAR_LIMIT_SHARE = 0.75
 
+// The car is outlined only above this load: an idle wallbox draws a few watts,
+// and its outline would cover the one of the apartment.
+const CAR_OUTLINE_MIN_W = 50
+
 /** `limitW` (the limit now) stands in where there is no voltage history. */
 type Props = { data: PowerResponse | null; config: AppConfig | null; limitW: number | undefined }
 
 export function PowerChart({ data, config, limitW }: Props) {
   const touch = useTouchTooltip()
   if (!data || !config) return <div className={HEIGHT} />
-  const rows = withLimit(mergeSeries(data), data.limit ?? [], limitW)
+  const rows = withCarOutline(withLimit(mergeSeries(data), data.limit ?? [], limitW), config)
   if (!rows.length) return <EmptyState>No data in this range.</EmptyState>
 
   const channels = config.channels
@@ -95,7 +99,7 @@ export function PowerChart({ data, config, limitW }: Props) {
               dataKey={`ch${channel.id}`}
               stackId="power"
               type="monotone"
-              // Only the base layer draws an outline, so a peak keeps its own colour.
+              // The car's outline is a line of its own, below.
               stroke={`var(--color-ch${channel.id})`}
               strokeOpacity={isCar ? 0 : 1}
               fill={`url(#power-fill-${channel.id})`}
@@ -106,6 +110,17 @@ export function PowerChart({ data, config, limitW }: Props) {
             />
           )
         })}
+        {config.car_channel != null && (
+          <Line
+            dataKey="carOutline"
+            type="monotone"
+            stroke={`var(--color-ch${config.car_channel})`}
+            strokeWidth={1.75}
+            dot={false}
+            activeDot={false}
+            isAnimationActive={false}
+          />
+        )}
         <Line
           dataKey="limit"
           stroke="var(--destructive)"
@@ -143,6 +158,19 @@ function withLimit(rows: Row[], limit: PowerResponse['limit'], fallbackW: number
     else if (!b || row.ts <= a.ts) row.limit = a.w
     else row.limit = a.w + ((b.w - a.w) * (row.ts - a.ts)) / (b.ts - a.ts)
   }
+  return rows
+}
+
+/** Adds the top edge of the car's area while it draws power, with the points just before and after for the sides. */
+function withCarOutline(rows: Row[], config: AppConfig): Row[] {
+  const car = config.channels.findIndex((c) => c.id === config.car_channel)
+  if (car < 0) return rows
+  const stack = config.channels.slice(0, car + 1).map((c) => `ch${c.id}`)
+  const charging = rows.map((row) => (row[`ch${config.car_channel}`] ?? 0) > CAR_OUTLINE_MIN_W)
+  rows.forEach((row, i) => {
+    const outlined = charging[i - 1] || charging[i] || charging[i + 1]
+    row.carOutline = outlined ? stack.reduce((sum, key) => sum + (row[key] ?? 0), 0) : null
+  })
   return rows
 }
 

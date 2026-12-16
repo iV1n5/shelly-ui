@@ -20,11 +20,12 @@ export function ChargingSessions({ data }: { data: SessionsResponse | null }) {
 
   return (
     <div className="flex flex-col gap-3">
-      <p className="px-2 text-sm text-muted-foreground sm:px-0">
+      <p className="px-2 text-sm text-muted-foreground max-[401px]:px-1 sm:px-0">
         {data.sessions.length} sessions, {kwhText(totalKwh, 0)} in 90 days.
         {data.charging_now && <Badge variant="secondary" className="ml-2">Charging now</Badge>}
       </p>
-      <Table>
+      {/* Tighter cells on narrow phones, so the table fits its card. */}
+      <Table className="max-[401px]:[&_:is(th,td)]:px-1">
         <TableHeader>
           <TableRow>
             <TableHead>Day</TableHead>

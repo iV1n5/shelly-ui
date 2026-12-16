@@ -89,7 +89,8 @@ export default function App() {
         <EnergyChart data={energy.data} config={config.data} />
       </SectionCard>
 
-      <div className="grid gap-4 sm:gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+      {/* Below 402 px the sessions table would stretch both cards past the others. */}
+      <div className="grid gap-4 max-[401px]:grid-cols-[minmax(0,1fr)] sm:gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <SectionCard title="Minimum power, 7 days">
           <MinimumPower data={minimum.data} />
         </SectionCard>

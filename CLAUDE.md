@@ -25,7 +25,9 @@ Browser ◀── web: nginx + React ──/api──▶ api (FastAPI) ◀──
 - SI units only.
 - Never commit secrets or home-network details: `.env` is git-ignored, and
   `.env.example` must only contain placeholders. Use example IPs such as
-  `192.168.1.50` in docs.
+  `192.168.1.50` in docs. The README screenshots in `docs/` show simulated
+  data, never the owner's: real charts tell when the house is empty.
+- Licensed under the AGPL-3.0 or later; `src/components/ui/` stays under shadcn's MIT.
 - Commit author email is the GitHub noreply address already set in the repo's
   git config.
 
@@ -95,6 +97,8 @@ neutral theme, Geist font), Recharts through shadcn's `ChartContainer`.
   `EnergyChart`, then `MinimumPower` and `ChargingSessions`, then one Voltage
   card (`VoltageChart`): the live voltage and the limit it allows on the left,
   the range's min and max in grey on the right, the history chart below.
+- In `PowerChart` the car's outline is a separate line over the stacked areas,
+  drawn only while the car draws power, so it never covers the apartment's.
 - On touch screens `useTouchTooltip` decides when chart tooltips show: a tap
   or a sideways drag opens them, scrolling or a touch outside closes them
   (Recharts alone opens them on any touchmove and never closes them).
@@ -128,8 +132,7 @@ https on the same port with a certificate of the owner's own CA, mounted from
 `scheme.sh` (run by the nginx image's entrypoint) puts `http.conf` or
 `https.conf` in place at start; both include `app.conf`, the site itself. On
 the https port a plain http request is redirected to https (nginx's 497), and
-`update.sh` follows that redirect. Same model as the owner's qbit-ui project
-(port 8457). See README.md.
+`update.sh` follows that redirect. See README.md.
 
 ## Open points
 
